@@ -212,6 +212,19 @@
   flex-wrap: wrap;
 }
 
+.login__demo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--np-text-secondary);
+  font-size: 13px;
+}
+
+.login__demo .ant-tag {
+  margin-inline-end: 0;
+}
+
 .workspace__actions .ant-select {
   width: 150px;
 }

@@ -117,6 +117,8 @@
   "username": "Username",
   "password": "Password",
   "signIn": "Sign in",
+  "demo": "Demo",
+  "demoCredentialsHint": "Demo account: admin, password: 123456",
   "disabledSuffix": " (disabled)",
   "rootDepartment": "Root department",
   "enterADepartmentName": "Enter a department name",
