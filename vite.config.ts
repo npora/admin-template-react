@@ -23,6 +23,23 @@ export default defineConfig(({ mode }) => {
     optimizeDeps: {
       include: ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client']
     },
+    build: {
+      sourcemap: false,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-dom',
+                test: /node_modules[\\/]react-dom[\\/]/,
+                priority: 20,
+                minSize: 20_000
+              }
+            ]
+          }
+        }
+      }
+    },
     server: {
       host: '0.0.0.0',
       port: 9000,

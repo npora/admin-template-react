@@ -35,4 +35,3 @@ export const TIME_ZONE = {
 } as const
 
 export type AppTimeZone = (typeof TIME_ZONE)[keyof typeof TIME_ZONE]
-export type TimestampRange = [number, number]

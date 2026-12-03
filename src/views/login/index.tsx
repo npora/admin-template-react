@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { Link } from 'react-router'
-import { Alert, Button, Checkbox, Form, Input, Tag } from 'antd'
+import { Alert, App as AntApp, Button, Checkbox, Form, Input, Tag } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import type { Session } from '../../auth/types'
@@ -23,6 +23,7 @@ export default function Login({
   onLogin: (credential: Credential, session: Session, remember: boolean) => void
 }) {
   const { t } = useTranslation()
+  const { notification } = AntApp.useApp()
   const [pending, setPending] = useState(false)
   const [totp, setTotp] = useState(authenticatorEnabled)
   const [totpRequired, setTotpRequired] = useState(false)
@@ -54,11 +55,13 @@ export default function Login({
         totpCode: totp ? fields.totpCode?.trim() || undefined : undefined
       })
       try {
-        onLogin(
-          { token: login.accessToken, expiresAt: login.expiresAt },
-          await api.session(login.accessToken),
-          remember
-        )
+        const session = await api.session(login.accessToken)
+        notification.success({
+          title: t('signedInSuccessfully'),
+          description: t('signInWelcome', { name: session.user.displayName || session.user.username }),
+          placement: 'topRight'
+        })
+        onLogin({ token: login.accessToken, expiresAt: login.expiresAt }, session, remember)
       } catch (error) {
         void api.logout(login.accessToken).catch(() => {})
         throw error

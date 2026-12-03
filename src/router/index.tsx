@@ -8,13 +8,13 @@ import { api, ApiError } from '../api/client'
 import { saveCredential, storedCredential } from '../auth/credential'
 import { can } from '../auth/permissions'
 import type { Session } from '../auth/types'
-import Layout from '../layout'
-import Dashboard from '../views/dashboard'
 import RouteError from '../views/error'
-import Login from '../views/login'
 import { collectPages } from './menu'
 import { getSystemPage, systemPages } from './system-pages'
 
+const Layout = lazy(() => import('../layout'))
+const Dashboard = lazy(() => import('../views/dashboard'))
+const Login = lazy(() => import('../views/login'))
 const Profile = lazy(() => import('../views/profile'))
 const PasswordRecovery = lazy(() => import('../views/forgot-password'))
 
@@ -102,15 +102,17 @@ export default function AppRouter() {
 
   if (!credential)
     return (
-      <Login
-        onLogin={(next, data, remember) => {
-          setReturnTo(location.pathname === '/login' ? '/' : location.pathname + location.search)
-          saveCredential(next, remember)
-          setLoadError(false)
-          setSession(data)
-          setCredential(next)
-        }}
-      />
+      <Suspense fallback={<main className="login" role="status">正在加载页面…</main>}>
+        <Login
+          onLogin={(next, data, remember) => {
+            setReturnTo(location.pathname === '/login' ? '/' : location.pathname + location.search)
+            saveCredential(next, remember)
+            setLoadError(false)
+            setSession(data)
+            setCredential(next)
+          }}
+        />
+      </Suspense>
     )
 
   if (!session)
@@ -171,35 +173,37 @@ export default function AppRouter() {
     return Page ? <Page token={token} user={account} onExpired={expire} /> : null
   }
   return (
-    <>
-    <Layout
-      home={home}
-      current={current}
-      visiblePages={visiblePages}
-      displayName={displayName}
-      logoutError={logoutError}
-      loggingOut={loggingOut}
-      refreshing={refreshing}
-      onRefresh={() => void refreshAuthorization(credential.token)}
-      onLogout={() => setLogoutConfirmOpen(true)}
-      onRelogin={() => void logout(credential.token)}
-      renderPage={renderPage}
-    />
-    <Modal
-      title={t('signOut')}
-      open={logoutConfirmOpen}
-      centered
-      mask={{ closable: false }}
-      okText={t('signOut')}
-      cancelText={t('cancel')}
-      onCancel={() => setLogoutConfirmOpen(false)}
-      onOk={() => {
-        setLogoutConfirmOpen(false)
-        void logout(credential.token)
-      }}
-    >
-      <p>{t('signOutConfirm')}</p>
-    </Modal>
-    </>
+    <Suspense fallback={<main className="login" role="status">正在加载页面…</main>}>
+      <>
+        <Layout
+          home={home}
+          current={current}
+          visiblePages={visiblePages}
+          displayName={displayName}
+          logoutError={logoutError}
+          loggingOut={loggingOut}
+          refreshing={refreshing}
+          onRefresh={() => void refreshAuthorization(credential.token)}
+          onLogout={() => setLogoutConfirmOpen(true)}
+          onRelogin={() => void logout(credential.token)}
+          renderPage={renderPage}
+        />
+        <Modal
+          title={t('signOut')}
+          open={logoutConfirmOpen}
+          centered
+          mask={{ closable: false }}
+          okText={t('signOut')}
+          cancelText={t('cancel')}
+          onCancel={() => setLogoutConfirmOpen(false)}
+          onOk={() => {
+            setLogoutConfirmOpen(false)
+            void logout(credential.token)
+          }}
+        >
+          <p>{t('signOutConfirm')}</p>
+        </Modal>
+      </>
+    </Suspense>
   )
 }

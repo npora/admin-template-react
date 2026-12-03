@@ -1,13 +1,13 @@
 import { getMenuIcon } from '../icons/menu'
 import {
-  CloseOutlined, MoreOutlined, ApartmentOutlined, AuditOutlined, BookOutlined, DownOutlined, FileTextOutlined,
+  CloseOutlined, MoreOutlined, ApartmentOutlined, AuditOutlined, BookOutlined, DownOutlined, FileTextOutlined, RightOutlined,
   FolderOpenOutlined, FullscreenExitOutlined, FullscreenOutlined, HomeOutlined, LockOutlined,
   MenuFoldOutlined, MenuUnfoldOutlined, MoonOutlined, SearchOutlined, SettingOutlined, SunOutlined,
   UserOutlined
 } from '@ant-design/icons'
-import { AutoComplete, Avatar, Breadcrumb, Button, Dropdown, Input, Modal, Watermark } from 'antd'
+import { Avatar, Breadcrumb, Button, Dropdown, Input, Modal, Watermark } from 'antd'
 import { Activity, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { appTitle } from '../config/app'
@@ -56,6 +56,7 @@ export default function Layout({
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [menuSearch, setMenuSearch] = useState('')
+  const [activeSearchResult, setActiveSearchResult] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [fullscreen, setFullscreen] = useState(Boolean(document.fullscreenElement))
   const [fullscreenError, setFullscreenError] = useState(false)
@@ -112,19 +113,31 @@ export default function Layout({
       else await document.documentElement.requestFullscreen()
     } catch { setFullscreenError(true) }
   }
-  function closeSearch() { setMenuSearch(''); setSearchOpen(false) }
+  function closeSearch() { setMenuSearch(''); setActiveSearchResult(0); setSearchOpen(false) }
   const normalizedTerms = menuSearch.normalize('NFKC').trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const searchOptions = [
+  const searchPages: MenuPage[] = [
     { path: '/dashboard', title: t('routes:Dashboard'), component: 'dashboard/index', hidden: false, name: 'Dashboard' },
     ...visiblePages
-  ].filter((page) => {
+  ]
+  const searchResults = searchPages.filter((page) => {
     const source = page.name ? i18n.getFixedT('zh-CN', 'routes')(page.name) : ''
     const english = page.name ? i18n.getFixedT('en-US', 'routes')(page.name) : ''
     const known = page.title === source || page.title === english
     const searchable = [page.title, page.path, page.section, ...(known ? [source, english] : [])]
       .filter(Boolean).join(' ').normalize('NFKC').toLowerCase()
     return normalizedTerms.every((term) => searchable.includes(term))
-  }).slice(0,12).map((page) => ({ value: menuAddress(page), label: page.title }))
+  }).slice(0,12)
+  function openSearchResult(target: MenuPage) { closeSearch(); navigate(menuAddress(target)) }
+  function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || !searchResults.length) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActiveSearchResult(index => (index + (event.key === 'ArrowDown' ? 1 : -1) + searchResults.length) % searchResults.length)
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      openSearchResult(searchResults[activeSearchResult] ?? searchResults[0])
+    }
+  }
   const homeLink = <Link to="/dashboard" title={t('routes:Dashboard')} aria-current={home ? 'page' : undefined}
     onClick={() => setMobileOpen(false)}><HomeOutlined /><span>{t('routes:Dashboard')}</span></Link>
 
@@ -237,14 +250,23 @@ export default function Layout({
         </Activity>)}
       </div>
       {preferences.watermark && <Watermark content={appTitle} className="workspace__watermark" />}
-      <Modal title={t('menuSearch')} open={searchOpen} onCancel={closeSearch} footer={null} afterOpenChange={open => {
+      <Modal className="workspace__menu-search" width="min(540px, calc(100vw - 32px))" title={t('menuSearch')} open={searchOpen} onCancel={closeSearch} footer={null} afterOpenChange={open => {
         if (open) document.getElementById('workspace-menu-search')?.focus()
       }}>
-        <AutoComplete id="workspace-menu-search" style={{width:'100%'}} value={menuSearch}
-          options={searchOptions}
-          onChange={setMenuSearch} onSelect={path => { closeSearch(); navigate(path) }}>
-          <Input aria-label={t('menuSearch')} placeholder={t('menuSearchPlaceholder')} prefix={<SearchOutlined />} />
-        </AutoComplete>
+        <Input id="workspace-menu-search" aria-label={t('menuSearch')} placeholder={t('menuSearchPlaceholder')} prefix={<SearchOutlined />}
+          allowClear value={menuSearch} onChange={event => { setMenuSearch(event.target.value); setActiveSearchResult(0) }} onKeyDown={handleSearchKeyDown} />
+        <div className="workspace__menu-search-results" role="listbox" aria-label={t('menuSearch')}>
+          {searchResults.map((page, index) => (
+            <button key={page.path} type="button" className="workspace__menu-search-result" role="option"
+              aria-selected={index === activeSearchResult} onMouseEnter={() => setActiveSearchResult(index)} onClick={() => openSearchResult(page)}>
+              <span className="workspace__menu-search-name">{page.title}</span>
+              {page.section && <span className="workspace__menu-search-trail">{page.section}</span>}
+              <RightOutlined aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+        {!searchResults.length && <p className="workspace__menu-search-empty" role="status">{t('menuSearchEmpty')}</p>}
+        <div className="workspace__menu-search-hint">{t('menuSearchKeyboard')}</div>
       </Modal>
       <AppSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <ScreenLock open={lockOpen} locked={locked} onClose={() => setLockOpen(false)} onLock={setLocked} onLogout={onRelogin} loggingOut={loggingOut} logoutError={logoutError} />
