@@ -1,8 +1,12 @@
 # Npora Admin · React
 
-基于 React、TypeScript、Vite 和 Ant Design 的后台模板，请求使用 `@npora/request`。提供登录和会话、动态导航与菜单搜索、工作台、系统管理、个人中心和界面偏好。
+Npora Admin React 是面向自有 API 的纯净后台前端模板，适合在现有业务系统上继续开发。它提供可扩展的后台框架和常用管理模块，不包含线上演示专用 API、示例数据或 Cloudflare 部署资源。后端接口、数据库和鉴权由使用方维护。
 
-React 与 Vue 模板目前覆盖相同的页面和功能。两者使用不同的前端技术栈，个别控件和交互细节采用各自组件库实现。当前模板版本与 Vue 模板、生成器统一为 1.0.26；本仓库是公开 GitHub 源码仓库，不单独发布 npm 包。
+模板采用 React、TypeScript、TSX、Vite 和 Ant Design，使用 `@npora/request` 统一处理 HTTP 请求。核心能力包括登录与会话、动态菜单和菜单搜索、按钮权限、工作台、用户/部门/角色/菜单/字典管理、操作审计、个人中心、国际化、主题和时区偏好，以及 PWA 更新提示与 gzip 构建产物。
+
+React 与 [Vue 模板](https://github.com/npora/admin-template)共享 API 契约、会话与权限语义、动态菜单组件标识和 MySQL 数据库脚本，页面与功能覆盖保持一致。Vue 版使用 Vue 3、TypeScript、Element Plus、Pinia；React 版使用 React、TSX、Ant Design。两者的技术栈不同，控件外观和操作细节按各自组件库实现。本仓库面向希望采用 React 技术栈的团队，提供独立开发和构建的前端源码；线上演示与模板交付物分开维护。
+
+当前模板版本与 Vue 模板、生成器统一为 1.0.27。本仓库是公开 GitHub 源码仓库，通过 GitHub Release 发布，不单独发布 npm 包。
 
 [![React 操作演示 GIF：从登录进入工作台，再打开用户管理](docs/showcase/overview.gif)](https://react.npora.live/)
 
