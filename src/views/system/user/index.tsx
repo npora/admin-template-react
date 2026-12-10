@@ -6,7 +6,7 @@ import { usePreferences } from '../../../settings/preferences'
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Alert, Avatar, Button, Dropdown, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, TreeSelect } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../../api/client'
 import { userApi } from '../../../api/modules/user'
@@ -32,6 +32,7 @@ export default function UserList({ token, user, onExpired }: {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [optionsError, setOptionsError] = useState(false)
+  const [optionsLoading, setOptionsLoading] = useState(true)
   const [roles, setRoles] = useState<RoleOption[]>([])
   const [departments, setDepartments] = useState<DepartmentOption[]>([])
   const [inspection, setInspection] = useState<{ key: string; row: ManagedUser }>()
@@ -40,19 +41,41 @@ export default function UserList({ token, user, onExpired }: {
   const operation = useRef<AbortController>(undefined)
 
   useEffect(() => () => operation.current?.abort(), [token])
-  useEffect(() => {
-    const controller = new AbortController()
-    Promise.allSettled([
-      userApi.departments(token, controller.signal),
-      userApi.roles(token, controller.signal)
-    ]).then(([departmentResult, roleResult]) => {
-      if (controller.signal.aborted) return
+  const loadOptions = useCallback(async (signal = new AbortController().signal, markLoading = true) => {
+    if (markLoading) {
+      setOptionsLoading(true)
+      setOptionsError(false)
+    }
+    try {
+      const [departmentResult, roleResult] = await Promise.allSettled([
+        userApi.departments(token, signal),
+        userApi.roles(token, signal)
+      ])
+      if (signal.aborted) return false
       if (departmentResult.status === 'fulfilled') setDepartments(departmentResult.value)
       if (roleResult.status === 'fulfilled') setRoles(roleResult.value)
-      setOptionsError(departmentResult.status === 'rejected' || roleResult.status === 'rejected')
-    })
+      const failures = [departmentResult, roleResult].filter((result) => result.status === 'rejected')
+      const authFailure = failures.some((result) => result.status === 'rejected' && result.reason instanceof ApiError &&
+        (result.reason.status === 401 || String(result.reason.code) === '10002'))
+      if (authFailure) onExpired()
+      setOptionsError(failures.length > 0)
+      return failures.length === 0
+    } finally {
+      if (!signal.aborted) setOptionsLoading(false)
+    }
+  }, [token, onExpired])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void Promise.resolve().then(() => loadOptions(controller.signal, false))
     return () => controller.abort()
-  }, [token])
+  }, [loadOptions])
+
+  async function openForm(target: ManagedUser | null) {
+    if (busy || optionsLoading) return
+    if (optionsError && !(await loadOptions())) return
+    setEditing(target)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -145,7 +168,7 @@ export default function UserList({ token, user, onExpired }: {
   if (user.isSuperAdmin || ['system:user:update','system:user:delete','system:user:permission-preview','system:user-session:list'].some((permission) => can(user,permission))) {
     columns.push({ title: t('actions'), key: 'actions', width: 150, fixed: 'right', render: (_, row) => (
       <Space size={0}>
-        {can(user, 'system:user:update') && <Button type="link" disabled={busy} onClick={() => setEditing(row)}>{t('edit')}</Button>}
+        {can(user, 'system:user:update') && <Button type="link" disabled={busy} onClick={() => void openForm(row)}>{t('edit')}</Button>}
         {(() => {
           const security = user.isSuperAdmin && (!row.isSuperAdmin || row.id === user.id)
           const items = [
@@ -175,7 +198,7 @@ export default function UserList({ token, user, onExpired }: {
           <h1>{t('userManagement')}</h1>
           <p>{t('manageUserProfilesRolesAndAccountStatus')}</p>
         </div>
-        {can(user, 'system:user:create') && <Button type="primary" icon={<PlusOutlined />} disabled={busy} onClick={() => setEditing(null)}>{t('addUser')}</Button>}
+        {can(user, 'system:user:create') && <Button type="primary" icon={<PlusOutlined />} disabled={busy || optionsLoading} onClick={() => void openForm(null)}>{t('addUser')}</Button>}
       </header>
       <Form form={form} className="user-management__filters" layout="vertical" disabled={busy}
         onFinish={(filters) => load({ ...filters, keyword: filters.keyword?.trim() || undefined, page: 1, pageSize: query.pageSize })}>
@@ -193,7 +216,7 @@ export default function UserList({ token, user, onExpired }: {
           <Space><h2>{t('userList')}</h2><Tag>{t('usersInTotal', { value: total }).split(' | ')[total === 1 ? 0 : 1] ?? t('usersInTotal', { value: total })}</Tag></Space>
           <Button icon={<ReloadOutlined />} disabled={busy} loading={loading} onClick={() => load()}>{t('refresh')}</Button>
         </div>
-        {optionsError && <Alert type="warning" title={t('couldNotLoadTheListRefreshToTryAgain')} />}
+        {optionsError && <Alert type="warning" title={t('couldNotLoadTheListRefreshToTryAgain')} action={<Button size="small" disabled={optionsLoading} loading={optionsLoading} onClick={() => void loadOptions()}>{t('refresh')}</Button>} />}
         {error && <Alert type="error" title={error} />}
         <Table<ManagedUser> rowKey="id" bordered size="middle" columns={columns} dataSource={rows} loading={loading}
           scroll={{ x: 'max-content' }} locale={{ emptyText: t('noMatchingUsersAdjustTheFiltersOrAddAUser') }}

@@ -427,5 +427,10 @@
   "menuVisible": "Show in navigation",
   "menuAlwaysShow": "Always show parent",
   "menuKeepAlive": "Cache page",
-  "menuFixedTab": "Pin tab"
+  "menuFixedTab": "Pin tab",
+  "logoutFailed": "Could not sign out. Please try again.",
+  "enterConfirmPassword": "Please confirm the new password",
+  "loadingPage": "Loading page…",
+  "restoringSession": "Restoring your session…",
+  "sessionLoadFailed": "Could not load your session"
 }

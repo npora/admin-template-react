@@ -427,5 +427,10 @@
   "menuVisible": "显示菜单",
   "menuAlwaysShow": "始终显示目录",
   "menuKeepAlive": "缓存页面",
-  "menuFixedTab": "固定页签"
+  "menuFixedTab": "固定页签",
+  "logoutFailed": "退出登录失败，请重试。",
+  "enterConfirmPassword": "请确认新密码",
+  "loadingPage": "正在加载页面…",
+  "restoringSession": "正在恢复会话…",
+  "sessionLoadFailed": "加载会话失败"
 }

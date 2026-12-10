@@ -16,45 +16,52 @@ export default function Authenticator({ token, endpoint, administrator = false, 
   onChanged: () => void
 }) {
   const { t } = useTranslation()
-  const [status,setStatus]=useState<Status>()
-  const [loadError,setLoadError]=useState(false)
-  const [setup,setSetup]=useState<Setup>()
+  const identity = `${endpoint}:${token}`
+  const [statusState,setStatusState]=useState<{key:string; value:Status}>()
+  const [loadFailure,setLoadFailure]=useState('')
+  const [setupState,setSetupState]=useState<{key:string; value:Setup}>()
   const [form]=Form.useForm<Values>()
+  const [attempt,setAttempt]=useState(0)
+  const requestKey = `${identity}:${attempt}`
+  const status = statusState?.key === identity ? statusState.value : undefined
+  const setup = setupState?.key === identity ? setupState.value : undefined
+  const loadError = loadFailure === requestKey
   const { busy, error, run } = useAccountRequest(token,onExpired)
   useEffect(()=>{
     const controller=new AbortController()
+    form.resetFields()
     request<Status>(endpoint,{token,signal:controller.signal}).then(value=>{
-      if(!controller.signal.aborted)setStatus(value)
+      if(!controller.signal.aborted)setStatusState({key:identity,value})
     }).catch((error:unknown)=>{
       if(controller.signal.aborted)return
       if(error instanceof ApiError&&(error.status===401||String(error.code)==='10002'))onExpired()
-      else setLoadError(true)
+      else setLoadFailure(requestKey)
     })
     return ()=>controller.abort()
-  },[endpoint,token,onExpired])
-  if(loadError)return <Alert type="warning" title={t('authenticatorUnavailable')} />
+  },[endpoint,token,onExpired,attempt,form,identity,requestKey])
+  if(loadError)return <Alert type="error" title={t('tryAgain')} action={<Button onClick={()=>setAttempt(value=>value+1)}>{t('tryAgain')}</Button>} />
   if(!status)return <Spin />
-  if(!status.available)return <Alert type="info" title={t('authenticatorUnavailable')} />
+  if(!status.available&&!status.enabled)return <Alert type="info" title={t('authenticatorUnavailable')} />
 
   function submit({password,code}:Values){
     if(status?.enabled){
       void run(endpoint+'/disable',{json:{password,code}},()=>{
-        setStatus({available:true,enabled:false})
+        setStatusState({key:identity,value:{available:true,enabled:false}})
         form.resetFields()
         onChanged()
       })
     }else if(setup){
       void run(endpoint+'/enable',{json:{password,code}},()=>{
-        setSetup(undefined)
-        setStatus({available:true,enabled:true})
+        setSetupState(undefined)
+        setStatusState({key:identity,value:{available:true,enabled:true}})
         form.resetFields()
         onChanged()
       })
     }else{
       void run<Setup>(endpoint+'/setup',{json:{password}},value=>{
         form.resetFields()
-        setSetup(value)
-        if(administrator)setStatus({available:true,enabled:true})
+        setSetupState({key:identity,value})
+        if(administrator)setStatusState({key:identity,value:{available:true,enabled:true}})
       })
     }
   }
@@ -64,7 +71,7 @@ export default function Authenticator({ token, endpoint, administrator = false, 
     <Tag color={status.enabled?'green':'default'}>{t(status.enabled?'authenticatorBound':'authenticatorUnbound')}</Tag>
     {setup && <Alert type="info" title={t('authenticatorSecret')}
       description={<><p>{t('authenticatorSetupHint')}</p><Typography.Text copyable code>{setup.secret}</Typography.Text></>} />}
-    {setup && administrator ? <Button onClick={()=>{setSetup(undefined);onChanged()}}>{t('authenticatorSaved')}</Button> :
+    {setup && administrator ? <Button onClick={()=>{setSetupState(undefined);onChanged()}}>{t('authenticatorSaved')}</Button> :
     <Form form={form} layout="vertical" disabled={busy} onFinish={submit}>
       <Form.Item name="password" label={t(administrator?'administratorPassword':'password')} rules={[{required:true}]}>
         <Input.Password autoComplete="current-password" />

@@ -1,10 +1,12 @@
 import { usePreferences } from '../../../settings/preferences'
 import { SearchOutlined } from '@ant-design/icons'
-import { Alert, Button, DatePicker, Descriptions, Input, Modal, Select, Table, Tag } from 'antd'
+import { Alert, Button, DatePicker, Descriptions, Input, Modal, Result, Select, Table, Tag } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, request } from '../../../api/client'
+import { can } from '../../../auth/permissions'
+import type { Session } from '../../../auth/types'
 import { formatDate, parseWallTime, pickerWallTime } from '../../../utils/datetime'
 
 import './index.scss'
@@ -30,7 +32,7 @@ interface AuditEntry {
   statusCode: number
 }
 
-export default function AuditLog({ token, onExpired }: { token: string; onExpired: () => void }) {
+export default function AuditLog({ token, user, onExpired }: { token: string; user: Session['user']; onExpired: () => void }) {
   const { preferences: { timeZone } } = usePreferences()
   const { t } = useTranslation(['auditLog', 'ui', 'routes'])
   const [action, setAction] = useState<string>()
@@ -44,8 +46,12 @@ export default function AuditLog({ token, onExpired }: { token: string; onExpire
   const [loadError, setLoadError] = useState(false)
   const [validation, setValidation] = useState('')
   const [details, setDetails] = useState<AuditEntry>()
+  const canList = can(user, 'system:audit-log:list')
 
   useEffect(() => {
+    if (!canList) {
+      return
+    }
     const controller = new AbortController()
     request<{ list: AuditEntry[]; total: number }>('/system/audit-logs', {
       token, query, signal: controller.signal
@@ -60,7 +66,7 @@ export default function AuditLog({ token, onExpired }: { token: string; onExpire
       if (!controller.signal.aborted) setLoading(false)
     })
     return () => controller.abort()
-  }, [token, query, onExpired])
+  }, [canList, token, query, onExpired])
 
   function load(next: Record<string, string | number>) {
     setLoading(true)
@@ -79,6 +85,7 @@ export default function AuditLog({ token, onExpired }: { token: string; onExpire
   ]
 
   return (
+    !canList ? <Result status="403" title={t('ui:forbiddenTitle')} subTitle={t('ui:forbiddenDescription')} /> :
     <section className="management">
       <div className="management__heading"><h1>{t('routes:SystemAuditLog')}</h1></div>
       <form className="filters" onSubmit={(event) => {

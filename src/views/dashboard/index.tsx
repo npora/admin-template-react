@@ -1,31 +1,42 @@
-import { ArrowRightOutlined, UserOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, ArrowRightOutlined, LockOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { appTitle } from '../../config/app'
+import { menuAddress } from '../../router/menu'
 import type { MenuPage } from '../../router/menu'
+import { getDashboardEntries } from './entries'
+
+const icons = {
+  'system/user/index': UserOutlined,
+  'system/department/index': ApartmentOutlined,
+  'system/role/index': LockOutlined,
+  'system/menu/index': SettingOutlined
+} as const
 
 export default function Dashboard({ displayName, pages }: { displayName: string; pages: MenuPage[] }) {
   const { t } = useTranslation()
-  const userPages = pages.filter((page) => page.component === 'system/user/index')
+  const entries = getDashboardEntries(pages)
 
   return (
     <section className="dashboard">
       <div className="dashboard__welcome">
         <span>{appTitle}</span>
         <h1>{t('welcomeBack')} · {displayName}</h1>
-        <p>现代、轻量、易扩展的 React 后台管理脚手架</p>
+        <p>{t('reactStarterTagline')}</p>
       </div>
-      {userPages.length > 0 && (
+      {entries.length > 0 && (
         <div className="dashboard__entries">
-          {userPages.map((page) => (
-            <Link className="dashboard__entry" key={page.path} to={page.path}>
+          {entries.map(({ page, component, title, description }) => {
+            const Icon = icons[component as keyof typeof icons]
+            return (
+            <Link className="dashboard__entry" key={page.path} to={menuAddress(page)}>
               <span>
-                <strong><UserOutlined /> {page.title}</strong>
-                <small>{t('manageAccountsAndProfiles')}</small>
+                <strong><Icon /> {t(title, { defaultValue: page.title })}</strong>
+                <small>{t(description)}</small>
               </span>
               <ArrowRightOutlined aria-hidden="true" />
             </Link>
-          ))}
+          )})}
         </div>
       )}
     </section>

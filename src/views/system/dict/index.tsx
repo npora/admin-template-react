@@ -14,6 +14,7 @@ const config: ManagementConfig = {
   "add": "dict:addType",
   "endpoint": "/system/dict-types",
   "permission": "dict",
+  deleteBlocked: (row) => Boolean(row.itemCount),
   "paged": true,
   "filters": true,
   "fields": [

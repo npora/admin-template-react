@@ -9,6 +9,9 @@ export interface MenuNode {
   path: string
   title: string
   component?: string
+  redirect?: string
+  alwaysShow?: boolean
+  permissions?: Array<{ name: string; permission: string }>
   hidden?: boolean
   children?: MenuNode[]
 }
@@ -21,11 +24,60 @@ export interface MenuPage {
   activeMenu?: string
   routeQuery?: Record<string, string | number | boolean>
   order?: number
+  permissions?: Array<{ name: string; permission: string }>
   path: string
   title: string
   section?: string
   component: string
   hidden: boolean
+}
+
+export interface MenuRedirect {
+  path: string
+  to: string
+}
+
+function joinPath(parent: string, path: string): string {
+  const joined = path.startsWith('/') ? path : parent + '/' + path
+  return joined.replace(/\/+$/, '') || '/'
+}
+
+function validPath(path: string): boolean {
+  return !path.startsWith('//') && !path.includes('\\') && !/[?#]/.test(path)
+}
+
+export function normalizeRoutePath(path: string): string {
+  const normalized = path.toLowerCase().replace(/\/+$/, '')
+  return normalized || '/'
+}
+
+export function routePathMatches(left: string, right: string): boolean {
+  return normalizeRoutePath(left) === normalizeRoutePath(right)
+}
+
+export function resolveRedirectPath(path: string, target: string): string {
+  if (target.startsWith('/')) return target
+  const base = path.endsWith('/') ? path : path + '/'
+  return new URL(target, 'https://route.invalid' + base).pathname +
+    new URL(target, 'https://route.invalid' + base).search +
+    new URL(target, 'https://route.invalid' + base).hash
+}
+
+export function collectRedirects(nodes: MenuNode[], parent = ''): MenuRedirect[] {
+  return nodes.flatMap((node) => {
+    const path = joinPath(parent, node.path)
+    if (!validPath(path)) return []
+    const children = node.children ?? []
+    const target = node.redirect
+      ? resolveRedirectPath(path, node.redirect)
+      : !node.component && children.length
+        ? joinPath(path, children[0]!.path)
+        : undefined
+    return [
+      ...(target ? [{ path, to: target }] : []),
+      ...collectRedirects(children, path)
+    ]
+  })
 }
 
 export function collectPages(
@@ -36,32 +88,37 @@ export function collectPages(
   translateTitle = (node: MenuNode) => node.title
 ): MenuPage[] {
   return nodes.flatMap((node) => {
-    const path = node.path.startsWith('/') ? node.path : `${parent}/${node.path}`
-    if (path.startsWith('//') || path.includes('\\') || /[?#]/.test(path)) return []
+    const path = joinPath(parent, node.path)
+    if (!validPath(path)) return []
     const title = translateTitle(node)
-    const section = sections.join(' / ') || undefined
     const isHidden = hidden || Boolean(node.hidden)
+    const children = node.children ?? []
     const page = node.component
       ? [{
-          path, title, section, component: node.component, hidden: isHidden,
+          path,
+          title,
+          section: sections.join(' / ') || undefined,
+          component: node.component,
+          hidden: isHidden,
           ...(node.name ? { name: node.name } : {}),
           ...(node.icon ? { icon: node.icon } : {}),
           ...(node.keepAlive !== undefined ? { keepAlive: node.keepAlive } : {}),
           ...(node.fixedTab !== undefined ? { fixedTab: node.fixedTab } : {}),
           ...(node.activeMenu ? { activeMenu: node.activeMenu } : {}),
           ...(node.routeQuery ? { routeQuery: node.routeQuery } : {}),
+          ...(node.permissions ? { permissions: node.permissions } : {}),
           ...(node.order !== undefined ? { order: node.order } : {})
         }]
       : []
+    const collapseSingleChild = !node.alwaysShow && children.length === 1
+    const childSections = !node.component && !collapseSingleChild
+      ? [...sections, title]
+      : node.component
+        ? [...sections, title]
+        : sections
     return [
       ...page,
-      ...collectPages(
-        node.children ?? [],
-        path === '/' ? '' : path,
-        [...sections, title],
-        isHidden,
-        translateTitle
-      )
+      ...collectPages(children, path, childSections, isHidden, translateTitle)
     ]
   })
 }

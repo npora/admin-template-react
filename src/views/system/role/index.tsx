@@ -14,28 +14,30 @@ const config: ManagementConfig = {
   "add": "addRole",
   "endpoint": "/system/roles",
   "permission": "role",
+  hint: 'roleChangesHint',
+  deleteBlocked: (row) => Boolean(row.userCount),
   "paged": true,
   "filters": true,
   "fields": [
     {
       "name": "name",
       "label": "roleName",
-      "required": true
+      "required": true, "maxLength": 100
     },
     {
       "name": "code",
       "label": "roleCode",
-      "required": true
+      "required": true, "maxLength": 64, "pattern": /^[a-zA-Z][a-zA-Z0-9:_-]{0,63}$/, "patternMessage": "roleCodeRule"
     },
     {
       "name": "description",
-      "label": "description"
+      "label": "description", "maxLength": 255
     },
     {
       "name": "sortOrder",
       "label": "sortOrder",
       "kind": "number",
-      "initial": 0
+      "initial": 0, "min": 0, "max": 4294967295
     },
     {
       "name": "status",

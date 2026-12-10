@@ -16,7 +16,7 @@ test('preserves component identifiers, relative routes, and hidden-page access m
     {
       path: '/system/user',
       title: '用户管理',
-      section: '系统管理',
+      section: undefined,
       component: 'system/user/index',
       hidden: true
     }

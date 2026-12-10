@@ -138,6 +138,10 @@ export default function Layout({
       openSearchResult(searchResults[activeSearchResult] ?? searchResults[0])
     }
   }
+  useEffect(() => {
+    if (!searchOpen || !searchResults.length) return
+    document.getElementById(`workspace-menu-search-result-${activeSearchResult}`)?.scrollIntoView({ block: 'nearest' })
+  }, [activeSearchResult, searchOpen, searchResults.length])
   const homeLink = <Link to="/dashboard" title={t('routes:Dashboard')} aria-current={home ? 'page' : undefined}
     onClick={() => setMobileOpen(false)}><HomeOutlined /><span>{t('routes:Dashboard')}</span></Link>
 
@@ -147,10 +151,14 @@ export default function Layout({
       opened.findIndex(([key])=>key===a.path) - opened.findIndex(([key])=>key===b.path))
   const closable = (target: string) => target !== '/dashboard' && !tabs.find(item=>item.path===target)?.fixedTab
   function closeTabs(targets: string[]) {
+    const currentIndex = tabs.findIndex(page => page.path === path)
     setVisited(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!targets.includes(key))))
     setVersions(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!targets.includes(key))))
-    if(targets.includes(path)) navigate(tabs.filter(page=>!targets.includes(page.path) && page.path!==path)
-      .map(page=>visited[page.path] ?? menuAddress(page)).at(-1) ?? '/dashboard', { replace:true })
+    if (targets.includes(path)) {
+      const remaining = tabs.filter(page => !targets.includes(page.path))
+      const next = remaining[currentIndex] ?? remaining[currentIndex - 1]
+      navigate(next ? visited[next.path] ?? menuAddress(next) : '/dashboard', { replace: true })
+    }
   }
   const retained = visiblePages.filter(page=>page.path !== path && page.path in visited &&
     page.keepAlive).map(page=>page.path)
@@ -159,7 +167,7 @@ export default function Layout({
     <div className={`shell shell--${mode}${showSidebar ? ' shell--with-sidebar' : ''}${desktopCollapsed ? ' shell--collapsed' : ''}${mobileOpen ? ' shell--mobile-open' : ''}`}>
       {showSidebar && <aside className="shell__sidebar">
         {preferences.logo && <Brand />}
-        <nav aria-label={t('routes:System')}>
+        <nav aria-label={t(mode === 'mixed' ? 'secondaryNavigation' : 'primaryNavigation')}>
           {mode === 'sidebar' && homeLink}
           {(mode === 'mixed' ? (activeGroup ? [activeGroup] : []) : entries).map(({ name, pages }) => {
             if (!name) return pageLink(pages[0])
@@ -187,7 +195,7 @@ export default function Layout({
               aria-label={t(mobile ? mobileOpen ? 'closeMenu' : 'openMenu' : desktopCollapsed ? 'expandSidebar' : 'collapseSidebar')}
               aria-expanded={mobile ? mobileOpen : !desktopCollapsed}
               onClick={() => mobile ? setMobileOpen(!mobileOpen) : setSidebarCollapsed(!sidebarCollapsed)} />}
-            {mode !== 'sidebar' ? <nav className="workspace__top-nav" aria-label={t('menuLayout')}>
+            {mode !== 'sidebar' ? <nav className="workspace__top-nav" aria-label={t('primaryNavigation')}>
               {preferences.logo && <Brand />}{homeLink}
               {entries.map(({name,pages}) => name ? (
                 <Dropdown key={name} menu={{ items: pages.map(page => ({key:menuAddress(page),label:page.title})), onClick:({key})=>navigate(key) }}>
@@ -214,8 +222,14 @@ export default function Layout({
             ], onClick: ({key}) => {
               if (key === 'profile') navigate('/profile')
               if (key === 'refresh') onRefresh()
-              if (key === 'clear' && window.confirm(t('clearCacheConfirm'))) window.location.reload()
-              if (key === 'logout') onLogout()
+              if (key === 'clear') Modal.confirm({
+                title: t('clearCache'), content: t('clearCacheConfirm'), okText: t('clearCache'), cancelText: t('cancel'),
+                onOk: () => window.location.reload()
+              })
+              if (key === 'logout') Modal.confirm({
+                title: t('signOut'), content: t('signOutConfirm'), okText: t('signOut'), cancelText: t('cancel'),
+                okButtonProps: { danger: true }, onOk: onLogout
+              })
             } }}>
               <button type="button" className="workspace__account" aria-label={t('userMenu')}>
                 <Avatar shape="square" size={30} icon={<UserOutlined />} />
@@ -243,7 +257,7 @@ export default function Layout({
         </nav>}
         {[path,...retained].map(pagePath=><Activity key={pagePath} mode={pagePath === path ? 'visible' : 'hidden'}>
           <PageContent key={versions[pagePath] ?? 0} transition={preferences.transition}>
-            {pagePath === path && logoutError && <p role="alert">退出登录失败，请重试。</p>}
+            {pagePath === path && logoutError && <p role="alert">{t('logoutFailed')}</p>}
             {pagePath === path && fullscreenError && <p role="alert">{t('yourBrowserDidNotAllowFullscreen')}</p>}
             {renderPage(pagePath)}
           </PageContent>
@@ -253,11 +267,14 @@ export default function Layout({
       <Modal className="workspace__menu-search" width="min(540px, calc(100vw - 32px))" title={t('menuSearch')} open={searchOpen} onCancel={closeSearch} footer={null} afterOpenChange={open => {
         if (open) document.getElementById('workspace-menu-search')?.focus()
       }}>
-        <Input id="workspace-menu-search" aria-label={t('menuSearch')} placeholder={t('menuSearchPlaceholder')} prefix={<SearchOutlined />}
+        <Input id="workspace-menu-search" role="combobox" aria-autocomplete="list" aria-expanded={searchResults.length > 0}
+          aria-controls="workspace-menu-search-results"
+          aria-activedescendant={searchResults.length ? `workspace-menu-search-result-${activeSearchResult}` : undefined}
+          aria-label={t('menuSearch')} placeholder={t('menuSearchPlaceholder')} prefix={<SearchOutlined />}
           allowClear value={menuSearch} onChange={event => { setMenuSearch(event.target.value); setActiveSearchResult(0) }} onKeyDown={handleSearchKeyDown} />
-        <div className="workspace__menu-search-results" role="listbox" aria-label={t('menuSearch')}>
+        <div id="workspace-menu-search-results" className="workspace__menu-search-results" role="listbox" aria-label={t('menuSearch')}>
           {searchResults.map((page, index) => (
-            <button key={page.path} type="button" className="workspace__menu-search-result" role="option"
+            <button id={`workspace-menu-search-result-${index}`} key={page.path} type="button" tabIndex={-1} className="workspace__menu-search-result" role="option"
               aria-selected={index === activeSearchResult} onMouseEnter={() => setActiveSearchResult(index)} onClick={() => openSearchResult(page)}>
               <span className="workspace__menu-search-name">{page.title}</span>
               {page.section && <span className="workspace__menu-search-trail">{page.section}</span>}

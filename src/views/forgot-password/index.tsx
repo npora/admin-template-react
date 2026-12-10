@@ -38,7 +38,7 @@ export default function PasswordRecovery({ onReset }: { onReset: () => void }) {
       setComplete(true)
     } catch (error) {
       if (!controller.signal.aborted)
-        setError(error instanceof ApiError ? error.message : '暂时无法连接服务，请重试。')
+        setError(error instanceof ApiError ? error.message : t('tryAgain'))
     } finally {
       if (!controller.signal.aborted) setPending(false)
       request.current = undefined
@@ -65,7 +65,7 @@ export default function PasswordRecovery({ onReset }: { onReset: () => void }) {
               <Input.Password autoComplete="new-password" maxLength={128} />
             </Form.Item>
             <Form.Item name="confirmation" label={t('confirmNewPassword')} dependencies={['newPassword']} rules={[
-              { required: true, message: '请确认新密码' },
+              { required: true, message: t('enterConfirmPassword') },
               ({ getFieldValue }) => ({
                 validator: (_, value: string) =>
                   !value || value === getFieldValue('newPassword')

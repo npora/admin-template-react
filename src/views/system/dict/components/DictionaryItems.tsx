@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Drawer } from 'antd'
+import { Alert, Drawer, Tag } from 'antd'
 import { useTranslation } from 'react-i18next'
 import ManagementPage from '../../../../components/ManagementPage'
 import type { ManagementConfig, ManagementRow, PageProps } from '../../../../components/ManagementPage'
@@ -12,7 +12,10 @@ export default function DictionaryItems({ dictionary, onClose, onChanged, ...pro
   const { t } = useTranslation()
   const [config] = useStateConfig(dictionary.id)
   return <Drawer open title={`${t('dict:items')} · ${String(dictionary.name ?? '')}`} size={820} onClose={onClose}>
-    <ManagementPage {...props} config={config} onChanged={onChanged} />
+    <Alert type="info" title={t('dict:itemsHint', { code: String(dictionary.code ?? '') })} />
+    <ManagementPage {...props} config={config} onChanged={onChanged} renderCell={(name, row) => name === 'tagType'
+      ? <Tag color={String(row.tagType ?? 'info')}>{String(row.label ?? '')}</Tag>
+      : undefined} />
   </Drawer>
 }
 

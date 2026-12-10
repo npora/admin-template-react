@@ -20,7 +20,7 @@ export function SettingsFields() {
   const { preferences, update } = usePreferences()
 
   function choice<K extends keyof Preferences>(key: K, label: string, options: {value: Preferences[K]; label: string}[]) {
-    return <label>{t(label)}<Select aria-label={t(label)} value={preferences[key]} virtual={false} options={options}
+    return <label>{t(label)}<Select aria-label={t(label)} value={preferences[key]} virtual={false} showSearch options={options}
       onChange={(value) => update({ [key]: value })} /></label>
   }
   function segment<K extends 'mode' | 'size'>(key: K, label: string, options: {value: Preferences[K]; label: string}[]) {

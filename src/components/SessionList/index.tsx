@@ -1,4 +1,4 @@
-import { Alert, Button, Popconfirm, Table, Tag } from 'antd'
+import { Alert, Button, Popconfirm, Space, Table, Tag } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, request } from '../../api/client'
@@ -39,14 +39,22 @@ export default function SessionList({ token, endpoint, onExpired, own = false, r
       setAttempt(value=>value+1)
     })
   }
-  return <>
+  const refresh = () => {
+    setLoadError('')
+    setLoading(true)
+    setAttempt(value=>value+1)
+  }
+  return <section aria-label={t('profile:sessions')}>
+    <Space wrap>
+      <Button disabled={busy} loading={loading} onClick={refresh}>{t('refresh')}</Button>
+      {own&&revoke&&entries.some(row=>!row.current)&&<Popconfirm title={t('profile:sessionsConfirmOthers')} onConfirm={()=>remove('others')}>
+        <Button disabled={busy}>{t('profile:sessionsRevokeOthers')}</Button>
+      </Popconfirm>}
+    </Space>
     {loadError&&<Alert type="warning" title={loadError} action={<Button onClick={()=>{
-      setLoadError('');setLoading(true);setAttempt(value=>value+1)
+      refresh()
     }}>{t('tryAgain')}</Button>} />}
     {error&&<Alert type="error" title={error} />}
-    {own&&revoke&&entries.some(row=>!row.current)&&<Popconfirm title={t('profile:sessionsConfirmOthers')} onConfirm={()=>remove('others')}>
-      <Button disabled={busy}>{t('profile:sessionsRevokeOthers')}</Button>
-    </Popconfirm>}
     <Table<Entry> rowKey="id" loading={loading} dataSource={entries} pagination={false} size="middle"
       locale={{emptyText:t('profile:sessionsEmpty')}} columns={[
         {title:t('profile:sessionsStatus'),render:(_,row)=><Tag>{t(row.current?'profile:sessionsCurrent':'profile:sessionsOther')}</Tag>},
@@ -57,5 +65,5 @@ export default function SessionList({ token, endpoint, onExpired, own = false, r
             <Button type="link" danger disabled={busy}>{t('profile:sessionsRevoke')}</Button>
           </Popconfirm>}]:[])
       ]} />
-  </>
+  </section>
 }

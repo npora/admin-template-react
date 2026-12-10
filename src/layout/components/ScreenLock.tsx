@@ -83,7 +83,7 @@ export default function ScreenLock({ open, locked, onClose, onLock, onLogout, lo
         <p className="app-lock-screen__zone">{timeZone}</p>
         <Form form={form} className="app-lock-screen__form" disabled={busy || loggingOut} onFinish={(fields) => void submit(fields)}>
           <Form.Item name="password" noStyle>
-            <Input type="password" autoComplete="off" aria-label={t('lockPassword')} placeholder={t('lockPassword')} maxLength={128} />
+            <Input type="password" autoComplete="off" aria-label={t('lockPassword')} placeholder={t('lockPassword')} maxLength={128} autoFocus />
           </Form.Item>
           {(error || logoutError) && <p className="app-lock-screen__error" role="alert">{t(error || 'screenLockFailed')}</p>}
           <div className="app-lock-screen__actions">

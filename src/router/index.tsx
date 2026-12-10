@@ -9,7 +9,7 @@ import { saveCredential, storedCredential } from '../auth/credential'
 import { can } from '../auth/permissions'
 import type { Session } from '../auth/types'
 import RouteError from '../views/error'
-import { collectPages } from './menu'
+import { collectPages, collectRedirects, routePathMatches } from './menu'
 import { getSystemPage, systemPages } from './system-pages'
 
 const Layout = lazy(() => import('../layout'))
@@ -88,24 +88,24 @@ export default function AppRouter() {
   }
 
   useEffect(() => {
-    if (!credential || loadError || location.pathname === '/forgot-password' || location.pathname === '/404') finishStartup()
+    if (!credential || loadError || routePathMatches(location.pathname, '/forgot-password') || routePathMatches(location.pathname, '/404')) finishStartup()
   }, [credential, loadError, location.pathname])
 
-  if (location.pathname === '/404') return <RouteError forbidden={false} />
+  if (routePathMatches(location.pathname, '/404')) return <RouteError forbidden={false} />
 
-  if (location.pathname === '/forgot-password')
+  if (routePathMatches(location.pathname, '/forgot-password'))
     return (
-      <Suspense fallback={<main className="login" role="status">正在加载页面…</main>}>
+      <Suspense fallback={<main className="login" role="status">{t('loadingPage')}</main>}>
         <PasswordRecovery onReset={expire} />
       </Suspense>
     )
 
   if (!credential)
     return (
-      <Suspense fallback={<main className="login" role="status">正在加载页面…</main>}>
+      <Suspense fallback={<main className="login" role="status">{t('loadingPage')}</main>}>
         <Login
           onLogin={(next, data, remember) => {
-            setReturnTo(location.pathname === '/login' ? '/' : location.pathname + location.search)
+            setReturnTo(routePathMatches(location.pathname, '/login') ? '/' : location.pathname + location.search)
             saveCredential(next, remember)
             setLoadError(false)
             setSession(data)
@@ -120,23 +120,23 @@ export default function AppRouter() {
       <main className="login">
         {loadError ? (
           <div className="panel">
-            <p role="alert">加载会话失败</p>
+            <p role="alert">{t('sessionLoadFailed')}</p>
             <Button
               onClick={() => {
                 setLoadError(false)
                 setAttempt((value) => value + 1)
               }}
             >
-              重试
+              {t('tryAgain')}
             </Button>
           </div>
         ) : (
-          <p role="status">正在恢复会话…</p>
+          <p role="status">{t('restoringSession')}</p>
         )}
       </main>
     )
 
-  if (location.pathname === '/login') return <Navigate replace to={returnTo} />
+  if (routePathMatches(location.pathname, '/login')) return <Navigate replace to={returnTo} />
   const menus = collectPages(session.routes, '', [], false, (node) =>
     node.name && i18n.getFixedT('zh-CN', 'routes')(node.name) === node.title
       ? t(`routes:${node.name}`, { defaultValue: node.title })
@@ -149,15 +149,24 @@ export default function AppRouter() {
   const visiblePages = pages.filter(
     (page) => !page.hidden && (!page.definition.permission || can(session.user, page.definition.permission))
   )
-  const current = pages.find((page) => page.path === location.pathname)
-  const CurrentPage = location.pathname === '/profile' ? Profile
+  const current = pages.find((page) => routePathMatches(page.path, location.pathname))
+  const CurrentPage = routePathMatches(location.pathname, '/profile') ? Profile
     : current && (!current.definition.permission || can(session.user, current.definition.permission))
       ? current.definition.page
       : undefined
-  if (location.pathname === '/') return <Navigate replace to={'/dashboard' + location.search} />
-  const home = location.pathname === '/dashboard'
+  const routeRedirect = collectRedirects(session.routes).find((item) =>
+    routePathMatches(item.path, location.pathname)
+  )
+  if (routeRedirect) {
+    const target = new URL(routeRedirect.to, window.location.origin)
+    if (!target.search && location.search) target.search = location.search
+    if (!target.hash && location.hash) target.hash = location.hash
+    return <Navigate replace to={target.pathname + target.search + target.hash} />
+  }
+  if (routePathMatches(location.pathname, '/')) return <Navigate replace to={'/dashboard' + location.search} />
+  const home = routePathMatches(location.pathname, '/dashboard')
   const denied = Boolean(current) || Object.values(systemPages).some(
-    ({ path }) => path === location.pathname
+    ({ path }) => routePathMatches(path, location.pathname)
   )
 
   if (!home && !CurrentPage) return <RouteError forbidden={denied} />
@@ -168,12 +177,12 @@ export default function AppRouter() {
   function renderPage(path: string) {
     if (path === '/dashboard') return <Dashboard displayName={displayName} pages={visiblePages} />
     if (path === '/profile') return <Profile token={token} user={account} onExpired={expire} />
-    const available = pages.find((page) => page.path === path && (!page.definition.permission || can(account, page.definition.permission)))
+    const available = pages.find((page) => routePathMatches(page.path, path) && (!page.definition.permission || can(account, page.definition.permission)))
     const Page = available?.definition.page
     return Page ? <Page token={token} user={account} onExpired={expire} /> : null
   }
   return (
-    <Suspense fallback={<main className="login" role="status">正在加载页面…</main>}>
+    <Suspense fallback={<main className="login" role="status">{t('loadingPage')}</main>}>
       <>
         <Layout
           home={home}

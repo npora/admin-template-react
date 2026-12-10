@@ -1,4 +1,5 @@
 import { Alert, Button, Modal, Spin, Tree } from 'antd'
+import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, request } from '../../../../api/client'
@@ -11,8 +12,8 @@ interface MenuOption {
   children?: MenuOption[]
 }
 
-function treeNodes(options: MenuOption[]): { key: number; title: string; children?: ReturnType<typeof treeNodes> }[] {
-  return options.map(({ id, title, children }) => ({ key: id, title, children: children && treeNodes(children) }))
+function treeNodes(options: MenuOption[], t: (key: string) => string): { key: number; title: ReactNode; children?: ReturnType<typeof treeNodes> }[] {
+  return options.map(({ id, title, status, children }) => ({ key: id, title: <span>{title}{status === 0 && <small> · {t('disabledTreeSuffix')}</small>}</span>, children: children && treeNodes(children, t) }))
 }
 
 export default function RoleGrant({ token, role, onExpired, onClose }: PageProps & {
@@ -26,6 +27,7 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const saveRequest = useRef<AbortController>(undefined)
+  const initial = useRef<number[]>([])
   const endpoint = `/system/roles/${role.id}/menus`
 
   useEffect(() => () => saveRequest.current?.abort(), [token])
@@ -39,6 +41,7 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
       if (controller.signal.aborted) return
       setOptions(tree)
       setChecked(selected)
+      initial.current = [...selected].sort((a, b) => a - b)
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
       if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) onExpired()
@@ -49,6 +52,10 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
 
   async function save() {
     if (!options || saveRequest.current) return
+    if (JSON.stringify([...checked].sort((a, b) => a - b)) === JSON.stringify(initial.current)) {
+      onClose()
+      return
+    }
     const controller = new AbortController()
     saveRequest.current = controller
     setSaving(true)
@@ -74,8 +81,33 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
       setError('')
       setAttempt((value) => value + 1)
     }}>{t('tryAgain')}</Button>} />}
-    {options ? <Tree checkable checkStrictly defaultExpandAll treeData={treeNodes(options)} checkedKeys={checked}
-      disabled={saving} onCheck={(keys) => setChecked((Array.isArray(keys) ? keys : keys.checked).map(Number))} />
+    {options ? <Tree checkable checkStrictly defaultExpandAll treeData={treeNodes(options, t)} checkedKeys={checked}
+      disabled={saving} onCheck={(keys, info) => {
+        const checkedKeys = Array.isArray(keys) ? keys : keys.checked
+        const next = new Set(checkedKeys.map(Number))
+        const target = Number(info.node.key)
+        let selectedNode: MenuOption | undefined
+        const locate = (items: MenuOption[], ancestors: MenuOption[] = []): MenuOption[] | undefined => {
+          for (const item of items) {
+            if (item.id === target) { selectedNode = item; return ancestors }
+            const found = item.children && locate(item.children, [...ancestors, item])
+            if (found) return found
+          }
+        }
+        const ancestors = locate(options) ?? []
+        const checkedNow = next.has(target)
+        const updateDescendants = (items: MenuOption[] | undefined, activeOnly: boolean) => items?.forEach((item) => {
+          if (!activeOnly || item.status === 1) next.add(item.id)
+          if (checkedNow && activeOnly && item.status === 0) return
+          if (!checkedNow) next.delete(item.id)
+          updateDescendants(item.children, activeOnly)
+        })
+        if (checkedNow) {
+          ancestors.forEach((item) => next.add(item.id))
+          if (selectedNode?.status === 1) updateDescendants(selectedNode.children, true)
+        } else updateDescendants(selectedNode?.children, false)
+        setChecked([...next])
+      }} />
       : !error && <Spin />}
   </Modal>
 }
