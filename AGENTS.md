@@ -10,7 +10,7 @@
 
 ## 公开演示联动
 
-- 总官网为 https://www.npora.live/，React 演示为 https://react.npora.live/，Vue 演示为 https://admin.npora.live/。线上构建与部署配置归同级 `../online-npora/react/`，通过固定的源码提交构建。
+- 总官网为 https://www.npora.live/，React 演示为 https://react.npora.live/，Vue 演示为 https://vue.npora.live/。线上构建与部署配置归同级 `../online-npora/react/`，通过固定的源码提交构建。
 - 修改页面、接口、权限、构建或配置时，同一任务检查 `online-npora/react/`，同步受影响的版本引用、文档、配置及验收。纯内部修改也要记录对演示的影响判断。
 - 由主 agent 按工作区规则分派模板与线上站点工作，复核双方改动和验证结果。验证登录、路由、同源 API、PWA 和只读权限。React 公开演示使用独立后端与数据库，源码模板继续保留业务写入能力。
 - 本仓库只维护纯净 React 前端、正式 MySQL 初始化和迁移脚本及开发文档。演示页面、演示 API、示例数据、Cloudflare 绑定和部署配置由 `../online-npora/react/` 维护。改动在线入口或数据库指南时，同步检查总官网 `../online-npora/www/`。
