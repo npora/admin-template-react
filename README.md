@@ -10,7 +10,7 @@ React 与 [Vue 模板](https://github.com/npora/admin-template)共享 API 契约
 
 [![React 操作演示 GIF：从登录进入工作台，再打开用户管理](docs/showcase/overview.gif)](https://react.npora.live/)
 
-[Npora 官网](https://www.npora.live/) · [React 在线演示](https://react.npora.live/) · [Vue 在线演示](https://admin.npora.live/) · [生成器](https://github.com/npora/create-admin)
+[Npora 官网](https://www.npora.live/) · [React 在线演示](https://react.npora.live/) · [Vue 在线演示](https://vue.npora.live/) · [生成器](https://github.com/npora/create-admin)
 
 GIF 使用隔离示例数据。React 线上演示使用独立的只读数据。演示账号和密码见登录页，登录与退出仍可正常体验。公开演示通过 [Npora Online](https://github.com/npora/online/tree/main/react) 构建和部署。
 
