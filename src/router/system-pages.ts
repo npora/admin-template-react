@@ -1,15 +1,15 @@
-import { lazy } from 'react'
+import { lazyPage } from '../startup/lazyPage'
 
-const UserList = lazy(() => import('../views/system/user'))
-const AuditLog = lazy(() => import('../views/system/audit-log'))
+const UserList = lazyPage(() => import('../views/system/user'))
+const AuditLog = lazyPage(() => import('../views/system/audit-log'))
 
-const Department = lazy(() => import('../views/system/department'))
+const Department = lazyPage(() => import('../views/system/department'))
 
-const Role = lazy(() => import('../views/system/role'))
+const Role = lazyPage(() => import('../views/system/role'))
 
-const Menu = lazy(() => import('../views/system/menu'))
+const Menu = lazyPage(() => import('../views/system/menu'))
 
-const Dict = lazy(() => import('../views/system/dict'))
+const Dict = lazyPage(() => import('../views/system/dict'))
 
 export const systemPages = {
   'system/dict/index': { page: Dict, path: '/system/dict', permission: 'system:dict:list' },

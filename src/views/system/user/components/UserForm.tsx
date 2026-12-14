@@ -1,3 +1,6 @@
+import { useUnsavedChanges, useConfirmDiscard } from '../../../../layout/unsaved'
+import { useState } from 'react'
+import { fieldsChanged } from '../../../../utils/fields-changed'
 import { Alert, Form, Input, Modal, Select, TreeSelect } from 'antd'
 import { useTranslation } from 'react-i18next'
 import type { DepartmentOption, ManagedUser, RoleOption, UserFields } from '../../../../api/modules/user'
@@ -17,11 +20,15 @@ export default function UserForm({ user, error, departments, roles, assignRoles,
 }) {
   const { t } = useTranslation()
   const [form] = Form.useForm<UserFormFields>()
+  const initial = user ?? { status: 1, roleIds: [] }
+  const [dirty, setDirty] = useState(false)
+  useUnsavedChanges(dirty)
+  const confirmDiscard = useConfirmDiscard()
   return (
-    <Modal open title={t(user ? 'editUser' : 'addUser')} onCancel={onClose}
+    <Modal open title={t(user ? 'editUser' : 'addUser')} onCancel={() => { if (!busy) confirmDiscard(onClose, dirty) }}
       okText={t('save')} cancelText={t('cancel')} cancelButtonProps={{ disabled: busy }} onOk={() => form.submit()} confirmLoading={busy} mask={{ closable: !busy }}>
       <Form form={form} layout="vertical" disabled={busy}
-        initialValues={user ?? { status: 1, roleIds: [] }} onFinish={onSave}>
+        initialValues={initial} onValuesChange={(_, values) => setDirty(fieldsChanged(initial, values))} onFinish={onSave}>
         {error && <Alert type="error" title={error} />}
         <Form.Item name="username" label={t('username')} rules={[{ required: true, pattern: /^[a-zA-Z][a-zA-Z0-9_]{2,63}$/, message: t('usernameFormatHint') }]}>
           <Input disabled={Boolean(user)} maxLength={64} />

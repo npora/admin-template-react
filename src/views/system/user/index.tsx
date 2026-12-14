@@ -1,3 +1,4 @@
+import { useConfirmDiscard } from '../../../layout/unsaved'
 import PasswordForm from '../../../components/AccountSecurity/PasswordForm'
 import Authenticator from '../../../components/AccountSecurity/Authenticator'
 import SessionList from '../../../components/SessionList'
@@ -23,6 +24,7 @@ export default function UserList({ token, user, onExpired }: {
   user: Session['user']
   onExpired: () => void
 }) {
+  const confirmDiscard = useConfirmDiscard()
   const { preferences: { timeZone } } = usePreferences()
   const { t } = useTranslation()
   const { message, modal } = App.useApp()
@@ -246,7 +248,7 @@ export default function UserList({ token, user, onExpired }: {
             onChange: (page, pageSize) => load({ ...query, page: pageSize === query.pageSize ? page : 1, pageSize }) }} />
       </div>
       {inspection && <Modal open width={720} title={t(inspection.key==='preview'?'userPermissionPreviewTitle':inspection.key==='sessions'?'userSessionsTitle':inspection.key==='password'?'resetPassword':'userAuthenticatorTitle', { account: inspection.row.displayName })}
-        footer={null} onCancel={()=>setInspection(undefined)}>
+        footer={null} onCancel={() => confirmDiscard(() => setInspection(undefined), 'security')}>
         {inspection.key==='preview' && <UserPermissionPreview token={token} id={inspection.row.id} onExpired={onExpired} />}
         {inspection.key==='sessions' && <SessionList token={token} endpoint={`/system/users/${inspection.row.id}/sessions`}
           onExpired={onExpired} revoke={can(user,'system:user-session:revoke')} />}

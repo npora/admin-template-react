@@ -2,7 +2,8 @@ import { useLocalProfile } from '../views/profile/useLocalProfile'
 import { appTitle } from '../config/app'
 import { clearScreenLock } from '../layout/screen-lock'
 import { finishStartup } from '../startup'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazyPage } from '../startup/lazyPage'
+import { Suspense, useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { App, Button, Modal } from 'antd'
 import { useTranslation } from 'react-i18next'
@@ -14,11 +15,11 @@ import RouteError from '../views/error'
 import { loginDestination, collectPages, collectRedirects, routePathMatches } from './menu'
 import { getSystemPage, systemPages } from './system-pages'
 
-const Layout = lazy(() => import('../layout'))
-const Dashboard = lazy(() => import('../views/dashboard'))
-const Login = lazy(() => import('../views/login'))
-const Profile = lazy(() => import('../views/profile'))
-const PasswordRecovery = lazy(() => import('../views/forgot-password'))
+const Layout = lazyPage(() => import('../layout'))
+const Dashboard = lazyPage(() => import('../views/dashboard'))
+const Login = lazyPage(() => import('../views/login'))
+const Profile = lazyPage(() => import('../views/profile'))
+const PasswordRecovery = lazyPage(() => import('../views/forgot-password'))
 
 export default function AppRouter() {
   const { t, i18n } = useTranslation()
@@ -43,6 +44,7 @@ export default function AppRouter() {
     : routePathMatches(path, '/profile') ? t('routes:Profile')
     : menus.find(page => routePathMatches(page.path, path))?.title ?? t('routes:Dashboard')
   useEffect(() => { document.title = pageTitle + ' - ' + appTitle }, [pageTitle])
+  const [logoutDirty, setLogoutDirty] = useState(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -217,7 +219,7 @@ export default function AppRouter() {
           loggingOut={loggingOut}
           refreshing={refreshing}
           onRefresh={() => void refreshAuthorization(credential.token)}
-          onLogout={() => setLogoutConfirmOpen(true)}
+          onLogout={dirty => { setLogoutDirty(dirty); setLogoutConfirmOpen(true) }}
           onRelogin={() => void logout(credential.token)}
           renderPage={renderPage}
         />
@@ -235,6 +237,7 @@ export default function AppRouter() {
           }}
         >
           <p>{t('signOutConfirm')}</p>
+          {logoutDirty && <p>{t('discardChangesConfirm')}</p>}
         </Modal>
       </>
     </Suspense>

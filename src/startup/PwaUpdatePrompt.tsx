@@ -8,7 +8,7 @@ export default function PwaUpdatePrompt() {
   const { i18n } = useTranslation()
 
   useEffect(() => {
-    if (!import.meta.env.PROD) return
+    if (!import.meta.env.PROD || import.meta.env.VITE_PWA_ENABLED === 'false') return
     const controller = new AbortController()
     void registerPwaUpdates(
       new URL(`${import.meta.env.BASE_URL}sw.js`, document.baseURI),

@@ -1,4 +1,6 @@
 {
+  "discardChangesConfirm": "有未保存的修改，确定放弃吗？",
+  "discardChanges": "放弃修改",
   "reactStarterTagline": "现代、轻量、易扩展的 React 后台管理脚手架",
   "signInNetworkError": "暂时无法连接服务，请重试。",
   "forbiddenTitle": "403 权限不足",
@@ -369,6 +371,9 @@
   "pageLoading": "正在加载页面",
   "pageLoadFailed": "页面加载失败，请重试。",
   "startupLoading": "正在加载",
+  "pageLoadErrorTitle": "页面资源加载失败",
+  "pageLoadOffline": "当前网络已断开。请在恢复连接后刷新页面。",
+  "pageLoadFailed": "网络异常或版本更新可能导致页面无法加载。请先保存正在编辑的内容，再刷新页面。",
   "appUpdateTitle": "检测到版本更新",
   "appUpdateMessage": "新版本已发布，刷新网页后即可使用。请先保存正在编辑的内容。",
   "appUpdateRefresh": "刷新网页",

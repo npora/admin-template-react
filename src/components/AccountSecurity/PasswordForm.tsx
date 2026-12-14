@@ -1,3 +1,4 @@
+import { useUnsavedChanges } from '../../layout/unsaved'
 import { Alert, App, Button, Form, Input, Spin } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +15,8 @@ export default function PasswordForm({ token, endpoint, administrator = false, s
   onExpired: () => void
   onSaved: () => void
 }) {
+  const [dirty, setDirty] = useState(false)
+  useUnsavedChanges(dirty, 'security')
   const { t } = useTranslation()
   const { message } = App.useApp()
   const [form] = Form.useForm<Values>()
@@ -55,7 +58,7 @@ export default function PasswordForm({ token, endpoint, administrator = false, s
       )}
       {statusReady && (
         <Form
-          form={form}
+          form={form} onValuesChange={(_, values) => setDirty(Object.values(values).some(Boolean))}
           layout="vertical"
           disabled={busy}
           onFinish={({ currentPassword, newPassword, totpCode }: Values) => {

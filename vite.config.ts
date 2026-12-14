@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
-      pwaUpdate(),
+      env.VITE_PWA_ENABLED !== 'false' && pwaUpdate(),
       buildOutput({
         compress: env.VITE_BUILD_COMPRESS !== 'false',
         analyze: env.VITE_BUILD_ANALYZE === 'true'

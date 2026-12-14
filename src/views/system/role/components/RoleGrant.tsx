@@ -1,3 +1,4 @@
+import { useUnsavedChanges, useConfirmDiscard } from '../../../../layout/unsaved'
 import { Alert, App, Button, Modal, Spin, Tree } from 'antd'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -37,7 +38,7 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const saveRequest = useRef<AbortController>(undefined)
-  const initial = useRef<number[]>([])
+  const [initial, setInitial] = useState<Set<number>>(() => new Set())
   const endpoint = `/system/roles/${role.id}/menus`
 
   useEffect(() => () => saveRequest.current?.abort(), [token])
@@ -51,7 +52,7 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
       if (controller.signal.aborted) return
       setOptions(tree)
       setChecked(selected)
-      initial.current = [...selected].sort((a, b) => a - b)
+      setInitial(new Set(selected))
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
       if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) onExpired()
@@ -60,9 +61,12 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
     return () => controller.abort()
   }, [endpoint, token, attempt, onExpired, t])
 
+  const dirty = checked.length !== initial.size || checked.some(id => !initial.has(id))
+  useUnsavedChanges(dirty)
+  const confirmDiscard = useConfirmDiscard()
   async function save() {
     if (!options || saveRequest.current) return
-    if (JSON.stringify([...checked].sort((a, b) => a - b)) === JSON.stringify(initial.current)) {
+    if (!dirty) {
       onClose()
       return
     }
@@ -87,7 +91,7 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
   }
 
   return <Modal open title={t('roleGrantTitle', { value: String(role.name ?? '') })}
-    onCancel={() => { if (!saving) onClose() }} onOk={() => void save()}
+    onCancel={() => { if (!saving) confirmDiscard(onClose, dirty) }} onOk={() => void save()}
     okText={t('savePermissions')} okButtonProps={{ disabled: !options }} confirmLoading={saving}>
     <Alert type="info" title={t('grantTreeHint')} />
     {error && <Alert type="error" title={error} action={!options && <Button onClick={() => {

@@ -1,43 +1,51 @@
 # Npora Admin · React
 
-Npora Admin React 是面向自有 API 的纯净后台前端模板，适合在现有业务系统上继续开发。它提供可扩展的后台框架和常用管理模块，不包含线上演示专用 API、示例数据或 Cloudflare 部署资源。后端接口、数据库和鉴权由使用方维护。
+Npora Admin React 是面向自有 API 的后台前端模板，使用 React、TypeScript、Vite 和 Ant Design，统一通过 `@npora/request` 调用后端。适合需要动态菜单、权限管理和多标签工作台的 React 项目。
 
-模板采用 React、TypeScript、TSX、Vite 和 Ant Design，使用 `@npora/request` 统一处理 HTTP 请求。核心能力包括登录与会话、动态菜单和菜单搜索、按钮权限、工作台、用户/部门/角色/菜单/字典管理、操作审计、个人中心、国际化、主题和时区偏好，以及 PWA 更新提示与 gzip 构建产物。
-
-React 与 [Vue 模板](https://github.com/npora/admin-template)共享 API 契约、会话与权限语义、动态菜单组件标识和 MySQL 数据库脚本，页面与功能覆盖保持一致。Vue 版使用 Vue 3、TypeScript、Element Plus、Pinia；React 版使用 React、TSX、Ant Design。两者的技术栈不同，控件外观和操作细节按各自组件库实现。本仓库面向希望采用 React 技术栈的团队，提供独立开发和构建的前端源码；线上演示与模板交付物分开维护。
-
-当前模板版本与 Vue 模板、生成器统一为 1.0.27。本仓库是公开 GitHub 源码仓库，通过 GitHub Release 发布，不单独发布 npm 包。
+**1.1.0** 支持限制页面缓存数量、离开编辑页面前确认，以及多个浏览器标签协同检查版本。查看[更新记录](CHANGELOG.md)。
 
 [![React 操作演示 GIF：从登录进入工作台，再打开用户管理](docs/showcase/overview.gif)](https://react.npora.live/)
 
 [Npora 官网](https://www.npora.live/) · [React 在线演示](https://react.npora.live/) · [Vue 在线演示](https://vue.npora.live/) · [生成器](https://github.com/npora/create-admin)
 
-GIF 使用隔离示例数据。React 线上演示使用独立的只读数据。演示账号和密码见登录页，登录与退出仍可正常体验。公开演示通过 [Npora Online](https://github.com/npora/online/tree/main/react) 构建和部署。
+GIF 使用隔离示例数据。React 与 Vue 在线演示共用演示 API 和 D1 数据库，账号信息见登录页。请勿在演示站录入真实业务资料。演示服务由 [Npora Online](https://github.com/npora/online/tree/main/react) 维护。
+
+## 模板能力
+
+- **登录与账号** 支持会话管理、个人资料、密码修改和可选的动态验证码。
+- **菜单与权限** 支持动态路由、菜单搜索、按钮权限和用户权限预览。后端负责鉴权。
+- **系统管理** 提供用户、部门、角色、菜单、字典及操作审计页面。
+- **工作台** 支持多标签、页面缓存、锁屏、主题、简体中文与英文切换和时区偏好。
+
+React 与 [Vue 模板](https://github.com/npora/admin-template) 共用接口契约、权限码、动态菜单组件标识和 MySQL 脚本。React 使用 Ant Design 实现交互。模板提供前端源码和数据库脚本，登录及业务操作需要接入自己的后端。
 
 ## 开始使用
 
-需要 Node.js 22.18 或更新的 22.x，或 Node.js 24.11 及以上版本。建议使用 Node.js 24 LTS。
+建议使用 Node.js 24 LTS。项目支持 Node.js 22.18 及以上的 22.x，或 24.11 及以上版本。
+
+使用[生成器](https://github.com/npora/create-admin)创建指定版本的 React 项目。
+
+```sh
+npx @npora/create-admin@1.1.0 my-admin --framework react
+cd my-admin
+```
+
+生成器仅创建项目。已克隆模板的用户可直接进入项目目录。自行选择包管理器安装依赖，以下以 npm 为例。
 
 ```sh
 npm ci
 npm run dev
 ```
 
-开发服务器默认监听 `http://localhost:9000`，并将同源 `/api` 转发到 `.env.development` 中的后端。模板默认连接 `http://localhost:8080`，可修改 `.env.development` 中的 `VITE_API_URL` 接入其他后端。生产部署需要在同一域名下转发 `/api` 并将前端路由回退到 `index.html`。
+浏览器打开 [本地开发站](http://localhost:9000)。开发服务器将同源 `/api` 请求转发至 `http://localhost:8080`。可在 `.env.development.local` 覆盖 `VITE_API_URL`，修改后重启开发服务器。开发代理默认保留 `/api` 前缀。如果后端只提供 `/auth/login` 等路由，请在 Vite 代理中移除前缀。
 
-页面以 Vue 的 `starter` 预设为参考。找回密码需要账号已绑定验证器。可通过 `VITE_PASSWORD_RESET_CONTACT` 显示管理员联系方式。
+## 接入后端
 
-React 与 [Vue 模板](https://github.com/npora/admin-template) 共用后端接口。用户列表沿用 `system/user/index` 组件标识与 `system:user:list` 权限。当前仅在导航中展示已有 React 实现的页面。
+1. 参考[接口契约](https://github.com/npora/admin-template/blob/main/docs/api.md)和 [API 接入指南](https://www.npora.live/api-guide/)实现认证、会话和授权菜单。
+2. 按[数据库初始化说明](database/README.md)导入 MySQL 脚本，由后端创建首个管理员。初始化脚本不写入演示用户。
+3. 检查授权菜单的组件标识与页面白名单。例如用户管理对应 `system/user/index`，列表权限为 `system:user:list`。
 
-```sh
-npm run check:all
-```
-
-正式权限及字典模型见 [数据库初始化](database/README.md)和 [SQL 在线指南](https://www.npora.live/database/)，共享后端协议见 [接口契约](https://github.com/npora/admin-template/blob/main/docs/api.md)。Go 和 Node.js 后端示例的接入步骤与开发进度见 [API 接入指南](https://www.npora.live/api-guide/)。
-
-模板只交付 React 前端、MySQL 初始化与迁移脚本及开发文档。在线演示、演示 API、隔离数据和 Cloudflare 部署由 [Npora Online](https://github.com/npora/online/tree/main/react) 管理。
-
-可使用 [生成器](https://github.com/npora/create-admin)创建 Vue 或 React 纯净项目：运行命令后选择 React 即可，生成器不会询问包管理器、配置 API 地址或安装依赖。项目生成后，请按自己的环境安装依赖，并手动修改 `.env.development` 中的 `VITE_API_URL`；后端接口以[接口契约](https://github.com/npora/admin-template/blob/main/docs/api.md)为准。
+提交前运行 `npm run check:all` 检查代码、构建和测试。生产环境需要同源转发 `/api`，前端路由回退至 `index.html`，缺失的静态资源应返回 404。
 
 ## 源码目录
 
@@ -57,7 +65,7 @@ npm run check:all
 
 - `VITE_I18N_ENABLED` 控制切换入口。关闭后固定使用默认语言。
 - `VITE_I18N_DEFAULT_LOCALE` 和 `VITE_I18N_FALLBACK_LOCALE` 支持 `zh-CN`、`en-US`。
-- `VITE_I18N_DETECT_BROWSER_LANGUAGE` 默认关闭，与 Vue 完整版一致。启用时，未手动选择语言的浏览器会按系统语言匹配。
+- `VITE_I18N_DETECT_BROWSER_LANGUAGE` 默认关闭，与 Vue 模板一致。启用时，未手动选择语言的浏览器会按系统语言匹配。
 
 ## 构建产物
 
@@ -65,4 +73,13 @@ npm run check:all
 
 设置 `VITE_BUILD_ANALYZE=true` 可生成 `dist/bundle-report.json`，记录每个构建产物的原始、gzip、Brotli 字节数及 JS 分块的模块数量。
 
-生产构建会生成 `sw.js` 用于检测新版本。检测到更新时，用户可以先保存编辑内容，再确认刷新。开发服务器不注册更新服务，更新服务不缓存业务接口。
+## 多页面缓存和版本更新
+
+以下变量在构建时读取，修改后需重新构建。
+
+- `VITE_PAGE_CACHE_LIMIT=10` 控制后台最多保留的非活动页面实例数。使用 React Activity 保留启用了 `keepAlive` 的页面，按最近访问顺序淘汰。设为 `0` 可关闭非活动页面缓存。标签仍可见，重新进入被淘汰的页面会重建组件。
+- `VITE_PWA_ENABLED=true` 在生产环境注册版本检查服务。设为 `false` 可停止生成、注册和轮询 `sw.js`。它不预下载所有页面，也不缓存 API。前台每 5 分钟检查一次，返回前台时按 60 秒节流。支持 Web Locks 和本地存储时，同源标签协调检查，但每个标签独立确认刷新。
+
+发布时先上传新资源，再切换入口。对入口 HTML 和 `sw.js` 启用重新验证，至少保留上一版带哈希的 JS 和 CSS。用户长期停留在旧版本时，可按实际会话时长延长保留期。加载失败时请检查网络，保存编辑内容后再手动刷新。
+
+主要编辑表单离开时会提示确认。浏览器刷新或关闭时使用浏览器原生离开提示，不持久化草稿。新业务表单可参照[个人资料](src/views/profile/index.tsx)，调用 [`useUnsavedChanges(dirty)`](src/layout/unsaved.ts) 登记编辑状态。保存或还原后将 `dirty` 重置为 `false`。

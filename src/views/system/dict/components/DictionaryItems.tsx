@@ -1,3 +1,4 @@
+import { useConfirmDiscard } from '../../../../layout/unsaved'
 import { useState } from 'react'
 import { Alert, Drawer, Tag } from 'antd'
 import { useTranslation } from 'react-i18next'
@@ -12,8 +13,9 @@ export default function DictionaryItems({ dictionary, onClose, onChanged, ...pro
   onChanged: () => void
 }) {
   const { t } = useTranslation()
+  const confirmDiscard = useConfirmDiscard()
   const [config] = useStateConfig(dictionary.id)
-  return <Drawer open title={`${t('dict:items')} · ${String(dictionary.name ?? '')}`} size={820} onClose={onClose}>
+  return <Drawer open title={`${t('dict:items')} · ${String(dictionary.name ?? '')}`} size={820} onClose={() => confirmDiscard(onClose)}>
     <Alert type="info" title={t('dict:itemsHint', { code: String(dictionary.code ?? '') })} />
     <ManagementPage {...props} config={config} onChanged={onChanged} renderCell={(name, row) => name === 'tagType'
       ? <Tag color={colors[String(row.tagType)]}>{String(row.label ?? '')}</Tag>

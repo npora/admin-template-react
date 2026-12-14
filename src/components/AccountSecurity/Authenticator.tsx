@@ -1,3 +1,4 @@
+import { useUnsavedChanges } from '../../layout/unsaved'
 import { Alert, App, Button, Form, Input, Spin, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -16,6 +17,8 @@ export default function Authenticator({ token, endpoint, administrator = false, 
   onExpired: () => void
   onChanged: () => void
 }) {
+  const [dirty, setDirty] = useState(false)
+  useUnsavedChanges(dirty, 'security')
   const { t } = useTranslation()
   const { message } = App.useApp()
   const identity = `${endpoint}:${token}`
@@ -65,6 +68,7 @@ export default function Authenticator({ token, endpoint, administrator = false, 
       void run<Setup>(endpoint+'/setup',{json:{password}},value=>{
         setSetupState({key:identity,value})
         if (administrator) {
+          setDirty(false)
           form.resetFields()
           setStatusState({key:identity,value:{available:true,enabled:true}})
           void message.success(t('userAuthenticatorCreated'))
@@ -81,7 +85,7 @@ export default function Authenticator({ token, endpoint, administrator = false, 
     {setup && <Alert type="info" title={t('authenticatorSecret')}
       description={<><p>{administrator ? t('userAuthenticatorSetupHint', { account }) : t('authenticatorSetupHint')}</p><Typography.Text copyable code>{setup.secret}</Typography.Text></>} />}
     {setup && administrator ? <Button onClick={()=>{setSetupState(undefined);onChanged()}}>{t('authenticatorSaved')}</Button> :
-    <Form form={form} layout="vertical" disabled={busy} onFinish={submit}>
+    <Form form={form} onValuesChange={(_, values) => setDirty(Object.values(values).some(Boolean))} layout="vertical" disabled={busy} onFinish={submit}>
       <Form.Item name="password" label={t(administrator?'administratorPassword':'password')} rules={[{required:true}]}>
         <Input.Password autoComplete="current-password" />
       </Form.Item>
@@ -91,6 +95,7 @@ export default function Authenticator({ token, endpoint, administrator = false, 
       {error&&<Alert type="error" title={error} />}
       {setup && !administrator && <Button disabled={busy} onClick={() => {
         setSetupState(undefined)
+        setDirty(false)
         form.resetFields()
       }}>{t('cancel')}</Button>}
       <Button type="primary" htmlType="submit"  loading={busy}>{t(status.enabled?'authenticatorDisable':setup?'authenticatorEnable':administrator?'createAndActivateAuthenticator':'authenticatorStart')}</Button>

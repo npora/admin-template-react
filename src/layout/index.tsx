@@ -8,7 +8,7 @@ import {
 import { Avatar, Breadcrumb, Button, Dropdown, Input, Modal, Watermark } from 'antd'
 import { Activity, useEffect, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useBlocker, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { appTitle } from '../config/app'
 import Brand from '../components/Brand'
@@ -20,6 +20,11 @@ import PageContent from './components/PageContent'
 import AppSettings from './components/AppSettings'
 import ScreenLock from './components/ScreenLock'
 import { readScreenLock } from './screen-lock'
+import { cacheOrder, pageCacheLimit } from './page-cache'
+import { DirtyForms, useConfirmDiscard, type DirtyRegistry } from './unsaved'
+import { storedCredential } from '../auth/credential'
+
+const cacheLimit = pageCacheLimit(import.meta.env.VITE_PAGE_CACHE_LIMIT)
 
 interface LayoutProps {
   home: boolean
@@ -29,7 +34,7 @@ interface LayoutProps {
   avatar?: string
   logoutError: boolean
   loggingOut: boolean
-  onLogout: () => void
+  onLogout: (dirty: boolean) => void
   onRelogin: () => void
   refreshing: boolean
   onRefresh: () => void
@@ -66,12 +71,35 @@ export default function Layout({
   const [closedGroups, setClosedGroups] = useState<string[]>([])
   const path = location.pathname
   const address = path + location.search + location.hash
+  const [forms] = useState<DirtyRegistry>(() => new Map())
+  const confirmDiscard = useConfirmDiscard()
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    forms.size > 0 && (nextLocation.pathname !== '/login' || Boolean(storedCredential())) &&
+    (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search))
+  const [recent, setRecent] = useState<string[]>([])
   const [trackedAddress, setTrackedAddress] = useState('')
   const [visited, setVisited] = useState<Record<string, string>>({})
   const [versions, setVersions] = useState<Record<string, number>>({})
+  const eligible = new Set(visiblePages.filter(page => page.keepAlive && page.path in visited).map(page => page.path))
+  const retained = recent.filter(item => item !== path && eligible.has(item))
   if (trackedAddress !== address) {
+    setRecent(cacheOrder(recent, path, eligible, cacheLimit))
     setTrackedAddress(address)
     setVisited(previous => ({ ...previous, [path]: address }))
+  } else if (recent.some(item => item !== path && !eligible.has(item))) {
+    // Permission changes and closed tabs must also release their hidden trees.
+    setRecent(recent.filter(item => item === path || eligible.has(item)))
+  }
+  function discardCurrent() {
+    forms.clear()
+    setRecent(previous => previous.filter(item => item !== path))
+  }
+  function guardTabChange(targets: string[], action: () => void) {
+    if (!targets.includes(path) || !forms.size) return action()
+    confirmDiscard(() => {
+      discardCurrent()
+      action()
+    }, true)
   }
   const mode = mobile ? 'sidebar' : preferences.layout
 
@@ -146,17 +174,22 @@ export default function Layout({
   const homeLink = <Link to="/dashboard" title={t('routes:Dashboard')} aria-current={home ? 'page' : undefined}
     onClick={() => setMobileOpen(false)}><HomeOutlined /><span>{t('routes:Dashboard')}</span></Link>
 
-  const opened = Object.entries(visited)
+  const opened = new Map(Object.keys(visited).map((key, index) => [key, index]))
   const tabPages: MenuPage[] = [...visiblePages, { path: '/profile', title: t('profile:title'), component: 'profile/index', hidden: false }]
   const tabs = tabPages.filter(page => page.fixedTab || page.path in visited)
     .sort((a,b) => Number(Boolean(b.fixedTab)) - Number(Boolean(a.fixedTab)) ||
-      opened.findIndex(([key])=>key===a.path) - opened.findIndex(([key])=>key===b.path))
+      (opened.get(a.path) ?? -1) - (opened.get(b.path) ?? -1))
   const closable = (target: string) => target !== '/dashboard' && !tabs.find(item=>item.path===target)?.fixedTab
-  function closeTabs(targets: string[], autoSelect = true) {
+  function closeTabs(targets: string[], keep?: string) {
+    guardTabChange(targets, () => removeTabs(targets, keep))
+  }
+  function removeTabs(targets: string[], keep?: string) {
     const currentIndex = tabs.findIndex(page => page.path === path)
     setVisited(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!targets.includes(key))))
     setVersions(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!targets.includes(key))))
-    if (autoSelect && targets.includes(path)) {
+    if (keep && targets.includes(path)) {
+      navigate(visited[keep] ?? keep, { replace: true })
+    } else if (targets.includes(path)) {
       const remaining = tabs.filter(page => !targets.includes(page.path))
       const next = remaining[currentIndex] ?? remaining[currentIndex - 1]
       navigate(next ? visited[next.path] ?? menuAddress(next) : '/dashboard', { replace: true })
@@ -172,20 +205,20 @@ export default function Layout({
       ],
       onClick: ({ key }: { key: string }) => {
         if (key === 'refresh') {
-          setVersions(previous => ({ ...previous, [target]: (previous[target] ?? 0) + 1 }))
-          if (target !== path) navigate(visited[target] ?? target)
+          guardTabChange([path], () => {
+            setVersions(previous => ({ ...previous, [target]: (previous[target] ?? 0) + 1 }))
+            if (target !== path) navigate(visited[target] ?? target)
+            else setRecent(previous => cacheOrder(previous, path, eligible, cacheLimit))
+          })
         } else if (key === 'current' && closable(target)) {
           closeTabs([target])
         } else if (key === 'others' || key === 'all') {
           const keep = key === 'all' ? '/dashboard' : target
-          closeTabs(Object.keys(visited).filter(item => closable(item) && item !== keep), false)
-          if (keep !== path && closable(path)) navigate(visited[keep] ?? keep, { replace: true })
+          closeTabs(Object.keys(visited).filter(item => closable(item) && item !== keep), keep)
         }
       }
     }
   }
-  const retained = visiblePages.filter(page=>page.path !== path && page.path in visited &&
-    page.keepAlive).map(page=>page.path)
 
   return (
     <div className={`shell shell--${mode}${showSidebar ? ' shell--with-sidebar' : ''}${desktopCollapsed ? ' shell--collapsed' : ''}${mobileOpen ? ' shell--mobile-open' : ''}`}>
@@ -245,12 +278,12 @@ export default function Layout({
               {key:'clear',label:t('clearCache')}, {key:'logout',label:t('signOut'),disabled:loggingOut}
             ], onClick: ({key}) => {
               if (key === 'profile') navigate('/profile')
-              if (key === 'refresh') onRefresh()
+              if (key === 'refresh') confirmDiscard(onRefresh, forms.size > 0)
               if (key === 'clear') Modal.confirm({
                 title: t('clearCache'), content: t('clearCacheConfirm'), okText: t('clearCache'), cancelText: t('cancel'),
                 onOk: () => window.location.reload()
               })
-              if (key === 'logout') onLogout()
+              if (key === 'logout') onLogout(forms.size > 0)
             } }}>
               <button type="button" className="workspace__account" aria-label={t('userMenu')}>
                 <Avatar shape="square" size={30} src={avatar || undefined} icon={<UserOutlined />} />
@@ -276,7 +309,7 @@ export default function Layout({
           <PageContent key={versions[pagePath] ?? 0} transition={preferences.transition}>
             {pagePath === path && logoutError && <p role="alert">{t('logoutFailed')}</p>}
             {pagePath === path && fullscreenError && <p role="alert">{t('yourBrowserDidNotAllowFullscreen')}</p>}
-            {renderPage(pagePath)}
+            <DirtyForms value={forms}>{renderPage(pagePath)}</DirtyForms>
           </PageContent>
         </Activity>)}
       </div>
@@ -302,8 +335,17 @@ export default function Layout({
         {!searchResults.length && <p className="workspace__menu-search-empty" role="status">{t('menuSearchEmpty')}</p>}
         <div className="workspace__menu-search-hint">{t('menuSearchKeyboard')}</div>
       </Modal>
+      {blocker.state === 'blocked' && <Modal open centered title={t('discardChangesConfirm')}
+        okText={t('discardChanges')} okButtonProps={{ danger: true }} cancelText={t('cancel')}
+        onCancel={blocker.reset} onOk={() => {
+          discardCurrent()
+          if (blocker.location.pathname === path) {
+            setVersions(previous => ({ ...previous, [path]: (previous[path] ?? 0) + 1 }))
+          }
+          blocker.proceed()
+        }} />}
       <AppSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      <ScreenLock open={lockOpen} locked={locked} onClose={() => setLockOpen(false)} onLock={setLocked} onLogout={onRelogin} loggingOut={loggingOut} logoutError={logoutError} />
+      <ScreenLock open={lockOpen} locked={locked} onClose={() => setLockOpen(false)} onLock={setLocked} onLogout={() => confirmDiscard(onRelogin, forms.size > 0)} loggingOut={loggingOut} logoutError={logoutError} />
     </div>
   )
 }

@@ -1,3 +1,5 @@
+import { useUnsavedChanges, useConfirmDiscard } from '../../layout/unsaved'
+import { fieldsChanged } from '../../utils/fields-changed'
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Form, Input, InputNumber, Modal, Result, Select, Space, Switch, Table, Tag } from 'antd'
 import type { ReactElement, ReactNode } from 'react'
@@ -85,6 +87,10 @@ export default function ManagementPage({ config, user, token, onExpired, rowActi
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<Row | null>()
   const [error, setError] = useState('')
+  const initial = useRef<object>({})
+  const [dirty, setDirty] = useState(false)
+  const confirmDiscard = useConfirmDiscard()
+  useUnsavedChanges(editing !== undefined && dirty)
   const [editError, setEditError] = useState('')
   const [saving, setSaving] = useState(false)
   const [formRevision, setFormRevision] = useState(0)
@@ -132,6 +138,8 @@ export default function ManagementPage({ config, user, token, onExpired, rowActi
       field.name, field.json && row?.[field.name] != null ? JSON.stringify(row[field.name]) : row?.[field.name] as Value ?? field.initial ?? null
     ])))
     if (parentId !== undefined) editor.setFieldValue('parentId', parentId)
+    initial.current = editor.getFieldsValue(true)
+    setDirty(false)
   }
   async function change(method: 'POST' | 'PUT' | 'DELETE', row: Row | null, json?: object) {
     if (!allowed(method === 'DELETE' ? 'delete' : row ? 'update' : 'create')) return
@@ -228,8 +236,13 @@ export default function ManagementPage({ config, user, token, onExpired, rowActi
           ]} />
       </div>
       <Modal open={editing !== undefined} title={t(editing ? config.edit : config.add)}
-        okText={t('save')} cancelText={t('cancel')} cancelButtonProps={{ disabled: saving }} onCancel={() => { if (!saving) setEditing(undefined) }} onOk={() => editor.submit()} confirmLoading={saving}>
-        <Form form={editor} layout="vertical" onFinish={save} disabled={saving} onValuesChange={(changed, all) => { const reset = config.onValuesChange?.(changed, all); if (reset) editor.setFieldsValue(reset); setFormRevision((value) => value + 1) }}>
+        okText={t('save')} cancelText={t('cancel')} cancelButtonProps={{ disabled: saving }} onCancel={() => { if (!saving) confirmDiscard(() => setEditing(undefined), dirty) }} onOk={() => editor.submit()} confirmLoading={saving}>
+        <Form form={editor} layout="vertical" onFinish={save} disabled={saving} onValuesChange={(changed, all) => {
+          const reset = config.onValuesChange?.(changed, all)
+          if (reset) editor.setFieldsValue(reset)
+          setDirty(fieldsChanged(initial.current, editor.getFieldsValue(true)))
+          setFormRevision((value) => value + 1)
+        }}>
           {editError && <Alert type="error" title={editError} />}
           {config.fields.filter((field) => field.visible?.(values) ?? true).map((field) => {
             const required = field.requiredWhen?.(values) ?? field.required

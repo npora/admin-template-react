@@ -1,4 +1,6 @@
 {
+  "discardChangesConfirm": "Discard unsaved changes?",
+  "discardChanges": "Discard changes",
   "reactStarterTagline": "A lightweight, modern, and extensible React admin starter",
   "signInNetworkError": "Could not connect to the service. Try again.",
   "forbiddenTitle": "403 Forbidden",
@@ -369,6 +371,9 @@
   "pageLoading": "Loading page…",
   "pageLoadFailed": "Could not load the page. Try again.",
   "startupLoading": "Loading your workspace",
+  "pageLoadErrorTitle": "Page resources unavailable",
+  "pageLoadOffline": "You are offline. Reconnect before refreshing the page.",
+  "pageLoadFailed": "A connection problem or a new release may have interrupted loading. Save your work before refreshing.",
   "appUpdateTitle": "Update available",
   "appUpdateMessage": "A new version is available. Save any changes before refreshing the page.",
   "appUpdateRefresh": "Refresh page",

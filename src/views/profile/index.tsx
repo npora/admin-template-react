@@ -1,3 +1,5 @@
+import { useUnsavedChanges, useConfirmDiscard } from '../../layout/unsaved'
+import { fieldsChanged } from '../../utils/fields-changed'
 import { UserOutlined } from '@ant-design/icons'
 import { Alert, Avatar, Button, Card, Form, Input, Modal, Space, Tabs, Tag } from 'antd'
 import { useEffect, useState } from 'react'
@@ -26,9 +28,14 @@ export default function Profile({ user, token, onExpired }: PageProps) {
   const notice = noticeState?.key === key ? noticeState.message : ''
   const [saving, setSaving] = useState(false)
 
+  const [tab, setTab] = useState('details')
+  const [dirty, setDirty] = useState(false)
+  useUnsavedChanges(dirty)
+  const confirmDiscard = useConfirmDiscard()
+
   useEffect(() => {
-    form.setFieldsValue(saved)
-  }, [saved, form])
+    if (!dirty) form.setFieldsValue(saved)
+  }, [saved, form, dirty])
 
   function resetLocalProfile() {
     Modal.confirm({
@@ -40,6 +47,7 @@ export default function Profile({ user, token, onExpired }: PageProps) {
         try {
           localStorage.removeItem(key)
           notifyProfileChanged()
+          setDirty(false)
           form.resetFields()
           setNoticeState({ key, message: t('profile:restored'), type: 'status' })
         } catch {
@@ -72,14 +80,15 @@ export default function Profile({ user, token, onExpired }: PageProps) {
           <p className="profile-summary__note">{t('profile:accountReadOnly')}</p>
         </Card>
         <Card className="profile-content">
-          <Tabs items={[
+          <Tabs activeKey={tab} onChange={next => confirmDiscard(() => setTab(next), 'security')} items={[
             { key: 'details', label: t('profile:details'), children: <>
               <Alert className="profile-notice" type="info" showIcon title={t('profile:localNotice')} />
-              <Form form={form} layout="vertical" requiredMark={false} initialValues={saved} disabled={saving} onFinish={(values) => {
+              <Form form={form} layout="vertical" requiredMark={false} initialValues={saved} onValuesChange={(_, values) => setDirty(fieldsChanged(saved, values))} disabled={saving} onFinish={(values) => {
                 const details = normalizeDetails(values)
                 setSaving(true)
                 try {
                   localStorage.setItem(key, JSON.stringify(details))
+                  setDirty(false)
                   notifyProfileChanged()
                   form.setFieldsValue(details)
                   setNoticeState({ key, message: t('profile:saved'), type: 'status' })
@@ -98,7 +107,7 @@ export default function Profile({ user, token, onExpired }: PageProps) {
                 <Form.Item name="bio" label={t('profile:bio')}><Input.TextArea maxLength={400} rows={4} showCount /></Form.Item>
                 <Space wrap>
                   <Button type="primary" htmlType="submit" loading={saving}>{t('profile:saveLocal')}</Button>
-                  <Button disabled={saving} onClick={() => { form.resetFields(); form.setFieldsValue(saved); setNoticeState(undefined) }}>{t('profile:discard')}</Button>
+                  <Button disabled={saving} onClick={() => confirmDiscard(() => { setDirty(false); form.resetFields(); form.setFieldsValue(saved); setNoticeState(undefined) }, dirty)}>{t('profile:discard')}</Button>
                   <Button type="text" danger disabled={saving} onClick={resetLocalProfile}>{t('profile:resetLocal')}</Button>
                 </Space>
               </Form>
