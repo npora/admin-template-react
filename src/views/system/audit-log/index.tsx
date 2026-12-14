@@ -4,7 +4,7 @@ import { Alert, Button, DatePicker, Descriptions, Input, Modal, Result, Select, 
 import type { Dayjs } from 'dayjs'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, request } from '../../../api/client'
+import { isUnauthorizedError, request } from '../../../api/client'
 import { can } from '../../../auth/permissions'
 import type { Session } from '../../../auth/types'
 import { formatDate, parseWallTime, pickerWallTime } from '../../../utils/datetime'
@@ -62,7 +62,7 @@ export default function AuditLog({ token, user, onExpired }: { token: string; us
       else setRecords(data)
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
-      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002'))
+      if (isUnauthorizedError(error))
         onExpired()
       else { setRecords({ list: [], total: 0 }); setLoadError(true) }
     }).finally(() => {

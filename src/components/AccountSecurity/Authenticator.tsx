@@ -2,7 +2,7 @@ import { useUnsavedChanges } from '../../layout/unsaved'
 import { Alert, App, Button, Form, Input, Spin, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, request } from '../../api/client'
+import { isUnauthorizedError, request } from '../../api/client'
 import { useAccountRequest } from './useAccountRequest'
 
 interface Status { available: boolean; enabled: boolean }
@@ -39,7 +39,7 @@ export default function Authenticator({ token, endpoint, administrator = false, 
       if(!controller.signal.aborted)setStatusState({key:identity,value})
     }).catch((error:unknown)=>{
       if(controller.signal.aborted)return
-      if(error instanceof ApiError&&(error.status===401||String(error.code)==='10002'))onExpired()
+      if(isUnauthorizedError(error))onExpired()
       else setLoadFailure(requestKey)
     })
     return ()=>controller.abort()

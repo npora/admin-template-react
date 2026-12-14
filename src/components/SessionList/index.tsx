@@ -1,7 +1,7 @@
 import { Alert, Button, Popconfirm, Space, Table, Tag } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, request } from '../../api/client'
+import { isUnauthorizedError, isNotFoundError, request } from '../../api/client'
 import { usePreferences } from '../../settings/preferences'
 import { formatDate } from '../../utils/datetime'
 import { useAccountRequest } from '../AccountSecurity/useAccountRequest'
@@ -31,8 +31,8 @@ export default function SessionList({ token, endpoint, onExpired, own = false, r
       }
     }).catch((reason:unknown)=>{
       if(controller.signal.aborted)return
-      if(reason instanceof ApiError&&(reason.status===401||String(reason.code)==='10002'))onExpired()
-      else setLoadError(t(reason instanceof ApiError&&reason.status===404?'profile:sessionsUnavailable':'profile:sessionsLoadFailed'))
+      if(isUnauthorizedError(reason))onExpired()
+      else setLoadError(t(isNotFoundError(reason)?'profile:sessionsUnavailable':'profile:sessionsLoadFailed'))
     }).finally(()=>{if(!controller.signal.aborted)setLoading(false)})
     return ()=>controller.abort()
   },[token,endpoint,attempt,onExpired,t])

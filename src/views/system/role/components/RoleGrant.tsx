@@ -3,7 +3,7 @@ import { Alert, App, Button, Modal, Spin, Tree } from 'antd'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, request } from '../../../../api/client'
+import { isUnauthorizedError, request } from '../../../../api/client'
 import type { ManagementRow, PageProps } from '../../../../components/ManagementPage'
 
 interface MenuOption {
@@ -55,7 +55,7 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
       setInitial(new Set(selected))
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
-      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) onExpired()
+      if (isUnauthorizedError(error)) onExpired()
       else setError(t('couldNotLoadPermissionsSavingIsDisabledUntilLoadingSucceeds'))
     })
     return () => controller.abort()
@@ -82,7 +82,7 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
       }
     } catch (error) {
       if (controller.signal.aborted) return
-      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) onExpired()
+      if (isUnauthorizedError(error)) onExpired()
       else setError(error instanceof Error ? error.message : t('tryAgain'))
     } finally {
       saveRequest.current = undefined

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, request } from '../../api/client'
+import { ApiError, isUnauthorizedError, request } from '../../api/client'
 
 export function useAccountRequest(token: string, onExpired: () => void) {
   const { t } = useTranslation()
@@ -24,7 +24,7 @@ export function useAccountRequest(token: string, onExpired: () => void) {
       if (!controller.signal.aborted) done(result)
     } catch (reason) {
       if (controller.signal.aborted) return
-      if (reason instanceof ApiError && (reason.status === 401 || String(reason.code) === '10002')) onExpired()
+      if (isUnauthorizedError(reason)) onExpired()
       else setError(reason instanceof ApiError ? reason.message : t('tryAgain'))
     } finally {
       if (active.current === controller) {

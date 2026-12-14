@@ -9,7 +9,7 @@ import { Alert, App, Avatar, Button, Dropdown, Form, Input, Modal, Select, Space
 import type { TableColumnsType } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError } from '../../../api/client'
+import { ApiError, isUnauthorizedError } from '../../../api/client'
 import { userApi } from '../../../api/modules/user'
 import type { DepartmentOption, ManagedUser, RoleOption, UserFields, UserFilters } from '../../../api/modules/user'
 import { can } from '../../../auth/permissions'
@@ -63,8 +63,7 @@ export default function UserList({ token, user, onExpired }: {
       if (departmentResult.status === 'fulfilled') setDepartments(departmentResult.value)
       if (roleResult.status === 'fulfilled') setRoles(roleResult.value)
       const failures = [departmentResult, roleResult].filter((result) => result.status === 'rejected')
-      const authFailure = failures.some((result) => result.status === 'rejected' && result.reason instanceof ApiError &&
-        (result.reason.status === 401 || String(result.reason.code) === '10002'))
+      const authFailure = failures.some((result) => result.status === 'rejected' && isUnauthorizedError(result.reason))
       if (authFailure) onExpired()
       setOptionsError(failures.length > 0)
       return failures.length === 0
@@ -102,7 +101,7 @@ export default function UserList({ token, user, onExpired }: {
       setTotal(total)
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
-      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) onExpired()
+      if (isUnauthorizedError(error)) onExpired()
       else setError(error instanceof ApiError ? error.message : t('couldNotLoadTheListRefreshToTryAgain'))
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false)
@@ -130,7 +129,7 @@ export default function UserList({ token, user, onExpired }: {
       load({ ...query, page })
     } catch (error) {
       if (controller.signal.aborted) return
-      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) onExpired()
+      if (isUnauthorizedError(error)) onExpired()
       else setError(error instanceof ApiError ? error.message : t('tryAgain'))
     } finally {
       operation.current = undefined

@@ -2,7 +2,7 @@ import { useUnsavedChanges } from '../../layout/unsaved'
 import { Alert, App, Button, Form, Input, Spin } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, request } from '../../api/client'
+import { isUnauthorizedError, request } from '../../api/client'
 import { useAccountRequest } from './useAccountRequest'
 
 type Values = { currentPassword: string; newPassword: string; confirmation: string; totpCode?: string }
@@ -40,7 +40,7 @@ export default function PasswordForm({ token, endpoint, administrator = false, s
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return
-        if (reason instanceof ApiError && (reason.status === 401 || String(reason.code) === '10002')) onExpired()
+        if (isUnauthorizedError(reason)) onExpired()
         else setStatusFailure({ token, attempt: statusAttempt })
       })
     return () => controller.abort()

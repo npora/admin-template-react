@@ -7,7 +7,7 @@ import type { FormInstance } from 'antd'
 import type { Rule } from 'antd/es/form'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, request } from '../../api/client'
+import { isUnauthorizedError, request } from '../../api/client'
 import { can } from '../../auth/permissions'
 import type { Session } from '../../auth/types'
 
@@ -116,7 +116,7 @@ export default function ManagementPage({ config, user, token, onExpired, rowActi
       setData(nextData)
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
-      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) onExpired()
+      if (isUnauthorizedError(error)) onExpired()
       else { setData({ list: [], total: 0 }); setError(error instanceof Error ? error.message : t('tryAgain')) }
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false)
@@ -157,7 +157,7 @@ export default function ManagementPage({ config, user, token, onExpired, rowActi
       onChanged?.()
     } catch (error) {
       if (controller.signal.aborted) return
-      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) onExpired()
+      if (isUnauthorizedError(error)) onExpired()
       else (method === 'DELETE' ? setError : setEditError)(error instanceof Error ? error.message : t('tryAgain'))
     } finally {
       write.current = undefined

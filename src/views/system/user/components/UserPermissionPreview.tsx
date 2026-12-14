@@ -1,7 +1,7 @@
 import { Alert, Button, Space, Spin, Table, Tag } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError, request } from '../../../../api/client'
+import { isUnauthorizedError, request } from '../../../../api/client'
 import { permissionTree, type PreviewEntry, type PermissionRow } from './permission-tree'
 
 interface Preview {
@@ -25,7 +25,7 @@ export default function UserPermissionPreview({ token, id, onExpired }: {
         if (!controller.signal.aborted) setPreview(data)
       }).catch((reason: unknown) => {
         if (controller.signal.aborted) return
-        if (reason instanceof ApiError && (reason.status === 401 || String(reason.code) === '10002')) onExpired()
+        if (isUnauthorizedError(reason)) onExpired()
         else setError(true)
       })
     return () => controller.abort()

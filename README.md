@@ -2,7 +2,7 @@
 
 Npora Admin React 是面向自有 API 的后台前端模板，使用 React、TypeScript、Vite 和 Ant Design，统一通过 `@npora/request` 调用后端。适合需要动态菜单、权限管理和多标签工作台的 React 项目。
 
-**1.1.0** 支持限制页面缓存数量、离开编辑页面前确认，以及多个浏览器标签协同检查版本。查看[更新记录](CHANGELOG.md)。
+**1.1.1** 更新了请求层，并支持限制页面缓存数量、离开编辑页面前确认，以及多个浏览器标签协同检查版本。查看[更新记录](CHANGELOG.md)。
 
 [![React 操作演示 GIF：从登录进入工作台，再打开用户管理](docs/showcase/overview.gif)](https://react.npora.live/)
 
@@ -26,7 +26,7 @@ React 与 [Vue 模板](https://github.com/npora/admin-template) 共用接口契�
 使用[生成器](https://github.com/npora/create-admin)创建指定版本的 React 项目。
 
 ```sh
-npx @npora/create-admin@1.1.0 my-admin --framework react
+npx @npora/create-admin@1.1.1 my-admin --framework react
 cd my-admin
 ```
 
@@ -44,6 +44,8 @@ npm run dev
 1. 参考[接口契约](https://github.com/npora/admin-template/blob/main/docs/api.md)和 [API 接入指南](https://www.npora.live/api-guide/)实现认证、会话和授权菜单。
 2. 按[数据库初始化说明](database/README.md)导入 MySQL 脚本，由后端创建首个管理员。初始化脚本不写入演示用户。
 3. 检查授权菜单的组件标识与页面白名单。例如用户管理对应 `system/user/index`，列表权限为 `system:user:list`。
+
+请求层使用 `@npora/request` 2.1。页面从 `src/api/client.ts` 引入 `api` 或 `request`，认证接口位于 `src/api/modules/auth.ts`。接入不同返回格式时，在 `src/api/protocol/response.ts` 调整默认的 `{ code, message, data }` 校验。仅数字 `0` 代表成功。认证读取最多重试两次，写入和登录不自动重试。切换会话时通过 `signal` 取消旧请求。
 
 提交前运行 `npm run check:all` 检查代码、构建和测试。生产环境需要同源转发 `/api`，前端路由回退至 `index.html`，缺失的静态资源应返回 404。
 

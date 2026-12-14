@@ -3,11 +3,11 @@ import { appTitle } from '../config/app'
 import { clearScreenLock } from '../layout/screen-lock'
 import { finishStartup } from '../startup'
 import { lazyPage } from '../startup/lazyPage'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { App, Button, Modal } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError } from '../api/client'
+import { api, ApiError, isUnauthorizedError } from '../api/client'
 import { saveCredential, storedCredential } from '../auth/credential'
 import { can } from '../auth/permissions'
 import type { Session } from '../auth/types'
@@ -47,6 +47,8 @@ export default function AppRouter() {
   const [logoutDirty, setLogoutDirty] = useState(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
+  const refreshController = useRef<AbortController | null>(null)
+  useEffect(() => () => refreshController.current?.abort(), [credential?.token])
   const [refreshing, setRefreshing] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const [expire] = useState(() => () => {
@@ -69,7 +71,7 @@ export default function AppRouter() {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
-        if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002'))
+        if (isUnauthorizedError(error))
           expire()
         else setLoadError(true)
       })
@@ -77,18 +79,21 @@ export default function AppRouter() {
   }, [credential, session, attempt, expire])
 
   async function refreshAuthorization(token: string) {
-    if (refreshing) return
+    if (refreshController.current || storedCredential()?.token !== token) return
+    const controller = new AbortController()
+    refreshController.current = controller
     setRefreshing(true)
     try {
-      const data = await api.session(token)
-      if (storedCredential()?.token !== token) return
+      const data = await api.session(token, controller.signal)
+      if (controller.signal.aborted || storedCredential()?.token !== token) return
       void message.success(t('permissionsUpdated'))
       setSession((previous) => previous === session ? data : previous)
     } catch (error) {
-      if (storedCredential()?.token !== token) return
-      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) expire()
+      if (controller.signal.aborted || storedCredential()?.token !== token) return
+      if (isUnauthorizedError(error)) expire()
       else void message.error(error instanceof ApiError ? error.message : t('sessionLoadFailed'))
     } finally {
+      refreshController.current = null
       setRefreshing(false)
     }
   }
@@ -104,7 +109,7 @@ export default function AppRouter() {
       void navigate('/login', { replace: true })
     } catch (error) {
       if (storedCredential()?.token !== token) return
-      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) {
+      if (isUnauthorizedError(error)) {
         expire()
         void navigate('/login', { replace: true })
       } else setLogoutError(true)
