@@ -1,4 +1,4 @@
-import { Alert, Button, Form, Input, Spin, Tag, Typography } from 'antd'
+import { Alert, App, Button, Form, Input, Spin, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, request } from '../../api/client'
@@ -8,14 +8,16 @@ interface Status { available: boolean; enabled: boolean }
 interface Setup { secret: string; uri: string }
 type Values = { password: string; code: string }
 
-export default function Authenticator({ token, endpoint, administrator = false, onExpired, onChanged }: {
+export default function Authenticator({ token, endpoint, administrator = false, account, onExpired, onChanged }: {
   token: string
   endpoint: string
   administrator?: boolean
+  account?: string
   onExpired: () => void
   onChanged: () => void
 }) {
   const { t } = useTranslation()
+  const { message } = App.useApp()
   const identity = `${endpoint}:${token}`
   const [statusState,setStatusState]=useState<{key:string; value:Status}>()
   const [loadFailure,setLoadFailure]=useState('')
@@ -48,6 +50,7 @@ export default function Authenticator({ token, endpoint, administrator = false, 
       void run(endpoint+'/disable',{json:{password,code}},()=>{
         setStatusState({key:identity,value:{available:true,enabled:false}})
         form.resetFields()
+        void message.success(t(administrator ? 'userAuthenticatorChanged' : 'authenticatorChanged'))
         onChanged()
       })
     }else if(setup){
@@ -55,22 +58,28 @@ export default function Authenticator({ token, endpoint, administrator = false, 
         setSetupState(undefined)
         setStatusState({key:identity,value:{available:true,enabled:true}})
         form.resetFields()
+        void message.success(t(administrator ? 'userAuthenticatorChanged' : 'authenticatorChanged'))
         onChanged()
       })
     }else{
       void run<Setup>(endpoint+'/setup',{json:{password}},value=>{
-        form.resetFields()
         setSetupState({key:identity,value})
-        if(administrator)setStatusState({key:identity,value:{available:true,enabled:true}})
+        if (administrator) {
+          form.resetFields()
+          setStatusState({key:identity,value:{available:true,enabled:true}})
+          void message.success(t('userAuthenticatorCreated'))
+        } else {
+          form.resetFields(['code'])
+        }
       })
     }
   }
 
   return <>
-    <p>{t('authenticatorDescription')}</p>
+    <p>{administrator ? t('userAuthenticatorDescription', { account }) : t('authenticatorDescription')}</p>
     <Tag color={status.enabled?'green':'default'}>{t(status.enabled?'authenticatorBound':'authenticatorUnbound')}</Tag>
     {setup && <Alert type="info" title={t('authenticatorSecret')}
-      description={<><p>{t('authenticatorSetupHint')}</p><Typography.Text copyable code>{setup.secret}</Typography.Text></>} />}
+      description={<><p>{administrator ? t('userAuthenticatorSetupHint', { account }) : t('authenticatorSetupHint')}</p><Typography.Text copyable code>{setup.secret}</Typography.Text></>} />}
     {setup && administrator ? <Button onClick={()=>{setSetupState(undefined);onChanged()}}>{t('authenticatorSaved')}</Button> :
     <Form form={form} layout="vertical" disabled={busy} onFinish={submit}>
       <Form.Item name="password" label={t(administrator?'administratorPassword':'password')} rules={[{required:true}]}>
@@ -80,7 +89,11 @@ export default function Authenticator({ token, endpoint, administrator = false, 
         <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
       </Form.Item>}
       {error&&<Alert type="error" title={error} />}
-      <Button type="primary" htmlType="submit" loading={busy}>{t(status.enabled?'authenticatorDisable':setup?'authenticatorEnable':'authenticatorStart')}</Button>
+      {setup && !administrator && <Button disabled={busy} onClick={() => {
+        setSetupState(undefined)
+        form.resetFields()
+      }}>{t('cancel')}</Button>}
+      <Button type="primary" htmlType="submit"  loading={busy}>{t(status.enabled?'authenticatorDisable':setup?'authenticatorEnable':administrator?'createAndActivateAuthenticator':'authenticatorStart')}</Button>
     </Form>}
   </>
 }

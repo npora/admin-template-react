@@ -129,3 +129,17 @@ export function menuAddress(page: MenuPage) {
   ).toString()
   return query ? page.path + '?' + query : page.path
 }
+
+/** Login may only resume a local route, never another login or an external URL. */
+export function loginDestination(search: string): string {
+  const value = new URLSearchParams(search).get('redirect')
+  if (!value?.startsWith('/') || value.startsWith('//') || value.includes('\\') || [...value].some(char => char.charCodeAt(0) <= 32)) return '/dashboard'
+  try {
+    const url = new URL(value, 'https://route.invalid')
+    const path = decodeURIComponent(url.pathname)
+    if (path.startsWith('//') || path.includes('\\') || routePathMatches(path, '/login')) return '/dashboard'
+    return url.pathname + url.search + url.hash
+  } catch {
+    return '/dashboard'
+  }
+}

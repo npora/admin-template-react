@@ -4,7 +4,7 @@ import SessionList from '../../../components/SessionList'
 import UserPermissionPreview from './components/UserPermissionPreview'
 import { usePreferences } from '../../../settings/preferences'
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
-import { Alert, Avatar, Button, Dropdown, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, TreeSelect } from 'antd'
+import { Alert, App, Avatar, Button, Dropdown, Form, Input, Modal, Select, Space, Table, Tag, TreeSelect } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +25,7 @@ export default function UserList({ token, user, onExpired }: {
 }) {
   const { preferences: { timeZone } } = usePreferences()
   const { t } = useTranslation()
+  const { message, modal } = App.useApp()
   const [form] = Form.useForm<UserFilters>()
   const [query, setQuery] = useState<UserFilters & { page: number; pageSize: number }>({ page: 1, pageSize: 10 })
   const [rows, setRows] = useState<ManagedUser[]>([])
@@ -38,10 +39,15 @@ export default function UserList({ token, user, onExpired }: {
   const [inspection, setInspection] = useState<{ key: string; row: ManagedUser }>()
   const [editing, setEditing] = useState<ManagedUser | null>()
   const [busy, setBusy] = useState(false)
+  const pendingOptions = useRef<AbortController>(undefined)
   const operation = useRef<AbortController>(undefined)
 
   useEffect(() => () => operation.current?.abort(), [token])
-  const loadOptions = useCallback(async (signal = new AbortController().signal, markLoading = true) => {
+  const loadOptions = useCallback(async (markLoading = true) => {
+    pendingOptions.current?.abort()
+    const controller = new AbortController()
+    pendingOptions.current = controller
+    const { signal } = controller
     if (markLoading) {
       setOptionsLoading(true)
       setOptionsError(false)
@@ -66,14 +72,18 @@ export default function UserList({ token, user, onExpired }: {
   }, [token, onExpired])
 
   useEffect(() => {
-    const controller = new AbortController()
-    void Promise.resolve().then(() => loadOptions(controller.signal, false))
-    return () => controller.abort()
+    let active = true
+    queueMicrotask(() => { if (active) void loadOptions(false) })
+    return () => {
+      active = false
+      pendingOptions.current?.abort()
+    }
   }, [loadOptions])
 
   async function openForm(target: ManagedUser | null) {
     if (busy || optionsLoading) return
-    if (optionsError && !(await loadOptions())) return
+    if (!(await loadOptions())) return
+    setError('')
     setEditing(target)
   }
 
@@ -81,6 +91,11 @@ export default function UserList({ token, user, onExpired }: {
     const controller = new AbortController()
     userApi.list(token, query, controller.signal).then(({ list, total }) => {
       if (controller.signal.aborted) return
+      const last = Math.max(1, Math.ceil(total / query.pageSize))
+      if (query.page > last) {
+        setQuery({ ...query, page: last })
+        return
+      }
       setRows(list)
       setTotal(total)
     }).catch((error: unknown) => {
@@ -99,7 +114,7 @@ export default function UserList({ token, user, onExpired }: {
     setQuery(next)
   }
 
-  async function mutate(run: (signal: AbortSignal) => Promise<unknown>, page = query.page) {
+  async function mutate(run: (signal: AbortSignal) => Promise<unknown>, success: string, page = query.page) {
     if (operation.current) return
     const controller = new AbortController()
     operation.current = controller
@@ -109,6 +124,7 @@ export default function UserList({ token, user, onExpired }: {
       await run(controller.signal)
       if (controller.signal.aborted) return
       setEditing(undefined)
+      void message.success(t(success))
       load({ ...query, page })
     } catch (error) {
       if (controller.signal.aborted) return
@@ -136,10 +152,19 @@ export default function UserList({ token, user, onExpired }: {
         setEditing(undefined)
         return
       }
-      void mutate((signal) => userApi.update(token, editing.id, fields, signal))
+      void mutate((signal) => userApi.update(token, editing.id, fields, signal), 'userUpdated')
     } else {
-      void mutate((signal) => userApi.create(token, { ...fields, username: values.username.trim(), password: values.password }, signal), 1)
+      void mutate((signal) => userApi.create(token, { ...fields, username: values.username.trim(), password: values.password }, signal), 'userCreated', 1)
     }
+  }
+
+  function confirmDelete(row: ManagedUser) {
+    if (busy || row.isSuperAdmin || user.id === row.id || !can(user, 'system:user:delete')) return
+    modal.confirm({
+      title: t('deleteUser'), content: t('confirmDeleteUser', { value: row.displayName, value1: row.username }),
+      okText: t('confirmDeletion'), okButtonProps: { danger: true }, cancelText: t('cancel'),
+      onOk: () => mutate(signal => userApi.remove(token, row.id, signal), 'userDeleted')
+    })
   }
 
   const columns: TableColumnsType<ManagedUser> = [
@@ -157,7 +182,7 @@ export default function UserList({ token, user, onExpired }: {
         {!row.roles?.length && !row.isSuperAdmin && t('noRolesAssigned')}
       </Space>
     ) },
-    { title: t('department'), dataIndex: 'departmentName', width: 110, ellipsis: true },
+    { title: t('department'), dataIndex: 'departmentName', render: name => name || t('unassignedDepartment'), width: 110, ellipsis: true },
     { title: t('status'), key: 'status', width: 90, render: (_, row) => <Tag color={row.status === 1 ? 'green' : 'default'}>{t(row.status === 1 ? 'enabled' : 'inactive')}</Tag> },
     { title: t('createdAt'), key: 'createdAt', width: 172, render: (_, row) => typeof row.createdAt === 'number' ? formatDate(row.createdAt, timeZone) : '—' }
   ]
@@ -168,24 +193,20 @@ export default function UserList({ token, user, onExpired }: {
   if (user.isSuperAdmin || ['system:user:update','system:user:delete','system:user:permission-preview','system:user-session:list'].some((permission) => can(user,permission))) {
     columns.push({ title: t('actions'), key: 'actions', width: 150, fixed: 'right', render: (_, row) => (
       <Space size={0}>
-        {can(user, 'system:user:update') && <Button type="link" disabled={busy} onClick={() => void openForm(row)}>{t('edit')}</Button>}
+        {can(user, 'system:user:update') && <Button type="link" disabled={busy || optionsLoading} onClick={() => void openForm(row)}>{t('edit')}</Button>}
         {(() => {
           const security = user.isSuperAdmin && (!row.isSuperAdmin || row.id === user.id)
           const items = [
             ...(can(user,'system:user:permission-preview') ? [{ key:'preview', label:t('userPermissionPreview') }] : []),
             ...(can(user,'system:user-session:list') && (!row.isSuperAdmin || row.id === user.id) ? [{ key:'sessions', label:t('userSessions') }] : []),
             ...(security ? [{ key:'password', label:t('resetPassword') }] : []),
-            ...(security && row.status === 1 && import.meta.env.VITE_AUTHENTICATOR_ENABLED === 'true' ? [{ key:'totp', label:t('manageAuthenticator') }] : [])
+            ...(security && import.meta.env.VITE_AUTHENTICATOR_ENABLED === 'true' ? [{ key:'totp', disabled: row.status !== 1, label:t('manageAuthenticator') }] : []),
+            ...(can(user, 'system:user:delete') && !row.isSuperAdmin && row.id !== user.id ? [{ key: 'delete', danger: true, label: t('delete') }] : [])
           ]
-          return items.length > 0 && <Dropdown trigger={['click']} menu={{items,onClick:({key})=>setInspection({key,row})}}>
-            <Button type="link" disabled={busy}>{t('moreActions')}</Button>
+          return items.length > 0 && <Dropdown trigger={['click']} menu={{items,onClick:({key}) => key === 'delete' ? confirmDelete(row) : setInspection({key,row})}}>
+            <Button type="link" disabled={busy} aria-label={t('userMoreActions', { account: row.displayName })}>{t('moreActions')}</Button>
           </Dropdown>
         })()}
-        {can(user, 'system:user:delete') && !row.isSuperAdmin && row.id !== user.id && (
-          <Popconfirm title={t('deleteUser')} onConfirm={() => mutate((signal) => userApi.remove(token, row.id, signal), rows.length === 1 ? Math.max(1, query.page - 1) : query.page)}>
-            <Button type="link" danger disabled={busy}>{t('delete')}</Button>
-          </Popconfirm>
-        )}
       </Space>
     ) })
   }
@@ -203,8 +224,8 @@ export default function UserList({ token, user, onExpired }: {
       <Form form={form} className="user-management__filters" layout="vertical" disabled={busy}
         onFinish={(filters) => load({ ...filters, keyword: filters.keyword?.trim() || undefined, page: 1, pageSize: query.pageSize })}>
         <Form.Item name="keyword" label={t('keyword')}><Input allowClear maxLength={100} prefix={<SearchOutlined />} placeholder={t('searchByUsernameDisplayNameOrEmail')} /></Form.Item>
-        <Form.Item name="departmentId" label={t('assignedDepartment')}><TreeSelect allowClear treeData={departments} fieldNames={{ label: 'name', value: 'id' }} placeholder={t('allDepartmentsIncludingDescendants')} /></Form.Item>
-        <Form.Item name="roleId" label={t('roleLabel')}><Select allowClear options={roles.map(({ id, name }) => ({ value: id, label: name }))} placeholder={t('allRoles')} /></Form.Item>
+        <Form.Item name="departmentId" label={t('assignedDepartment')}><TreeSelect allowClear showSearch treeNodeFilterProp="name" treeData={departments} fieldNames={{ label: 'name', value: 'id' }} placeholder={t('allDepartmentsIncludingDescendants')} /></Form.Item>
+        <Form.Item name="roleId" label={t('roleLabel')}><Select allowClear showSearch optionFilterProp="label" options={roles.map(({ id, name, status }) => ({ value: id, label: name + (status === 0 ? t('disabledSuffix') : '') }))} placeholder={t('allRoles')} /></Form.Item>
         <Form.Item name="status" label={t('status')}><Select allowClear placeholder={t('allStatuses')} options={[{ value: 1, label: t('enabled') }, { value: 0, label: t('inactive') }]} /></Form.Item>
         <Space>
           <Button type="primary" htmlType="submit" icon={<SearchOutlined />} loading={loading}>{t('search')}</Button>
@@ -217,25 +238,27 @@ export default function UserList({ token, user, onExpired }: {
           <Button icon={<ReloadOutlined />} disabled={busy} loading={loading} onClick={() => load()}>{t('refresh')}</Button>
         </div>
         {optionsError && <Alert type="warning" title={t('couldNotLoadTheListRefreshToTryAgain')} action={<Button size="small" disabled={optionsLoading} loading={optionsLoading} onClick={() => void loadOptions()}>{t('refresh')}</Button>} />}
-        {error && <Alert type="error" title={error} />}
+        {editing === undefined && error && <Alert type="error" title={error} />}
         <Table<ManagedUser> rowKey="id" bordered size="middle" columns={columns} dataSource={rows} loading={loading}
           scroll={{ x: 'max-content' }} locale={{ emptyText: t('noMatchingUsersAdjustTheFiltersOrAddAUser') }}
           pagination={{ current: query.page, pageSize: query.pageSize, total, disabled: busy,
-            showSizeChanger: true, placement: ['bottomCenter'],
+            showSizeChanger: true, pageSizeOptions: [10, 20, 50], placement: ['bottomCenter'],
             onChange: (page, pageSize) => load({ ...query, page: pageSize === query.pageSize ? page : 1, pageSize }) }} />
       </div>
-      {inspection && <Modal open width={720} title={t(inspection.key==='preview'?'userPermissionPreview':inspection.key==='sessions'?'userSessions':inspection.key==='password'?'resetPassword':'manageAuthenticator')}
+      {inspection && <Modal open width={720} title={t(inspection.key==='preview'?'userPermissionPreviewTitle':inspection.key==='sessions'?'userSessionsTitle':inspection.key==='password'?'resetPassword':'userAuthenticatorTitle', { account: inspection.row.displayName })}
         footer={null} onCancel={()=>setInspection(undefined)}>
         {inspection.key==='preview' && <UserPermissionPreview token={token} id={inspection.row.id} onExpired={onExpired} />}
         {inspection.key==='sessions' && <SessionList token={token} endpoint={`/system/users/${inspection.row.id}/sessions`}
           onExpired={onExpired} revoke={can(user,'system:user-session:revoke')} />}
         {inspection.key==='password' && <PasswordForm token={token} endpoint={`/system/users/${inspection.row.id}/password`} administrator
-          onExpired={onExpired} onSaved={()=>{setInspection(undefined);if(inspection.row.id===user.id)onExpired()}} />}
-        {inspection.key==='totp' && <Authenticator token={token} endpoint={`/system/users/${inspection.row.id}/totp`} administrator
+          onExpired={onExpired} onSaved={()=>{void message.success(t('passwordResetSuccess'));setInspection(undefined);if(inspection.row.id===user.id)onExpired()}} />}
+        {inspection.key==='totp' && <Authenticator token={token} account={inspection.row.username}
+          administrator={inspection.row.id !== user.id}
+          endpoint={inspection.row.id === user.id ? '/auth/totp' : '/system/users/' + inspection.row.id + '/totp'}
           onExpired={onExpired} onChanged={()=>{setInspection(undefined); if(inspection.row.id===user.id)onExpired(); else load()}} />}
       </Modal>}
       {editing !== undefined && <UserForm key={editing?.id ?? 'new'} user={editing} departments={departments} roles={roles}
-        assignRoles={can(user, 'system:user:assign-roles')} busy={busy} onClose={() => { if (!busy) setEditing(undefined) }} onSave={save} />}
+        error={error} assignRoles={can(user, 'system:user:assign-roles')} busy={busy} onClose={() => { if (!busy) { setEditing(undefined); setError('') } }} onSave={save} />}
     </section>
   )
 }

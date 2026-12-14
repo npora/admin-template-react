@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectPages, collectRedirects, normalizeRoutePath, routePathMatches } from '../src/router/menu.ts'
+import { loginDestination, collectPages, collectRedirects, normalizeRoutePath, routePathMatches } from '../src/router/menu.ts'
 
 test('menu route paths normalize case and trailing slashes', () => {
   assert.equal(normalizeRoutePath('/System/User///'), '/system/user')
@@ -43,4 +43,12 @@ test('unsafe menu paths are ignored', () => {
     { path: '/valid', title: 'Valid', component: 'system/user/index' }
   ])
   assert.deepEqual(pages.map(({ path }) => path), ['/valid'])
+})
+
+test('login resumes local routes with filters and rejects invalid redirects', () => {
+  const redirect = path => loginDestination('?redirect=' + encodeURIComponent(path))
+  assert.equal(redirect('/system/user?q=1#active'), '/system/user?q=1#active')
+  for (const path of ['//example.com', 'https://example.com', '/%2fexample.com', '/a/..//example.com', '/LOGIN/', '/%6cogin', '/%ff', '/a%5cb']) {
+    assert.equal(redirect(path), '/dashboard')
+  }
 })

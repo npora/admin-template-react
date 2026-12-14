@@ -6,6 +6,9 @@ import { can } from '../../../auth/permissions'
 import type { ManagementRow } from '../../../components/ManagementPage'
 
 const config: ManagementConfig = {
+  edit: 'editDepartment', keyword: 'searchByDepartmentNameOrCode', empty: 'noMatchingDepartments',
+  saved: 'departmentSaved', deleted: 'departmentDeleted',
+  confirmDelete: 'deleteDepartmentItsDepartmentCodeWillRemainReserved',
   "title": "departmentManagement",
   "subtitle": "aClearHierarchyForOrganizedTeamwork",
   "tableTitle": "organizationStructure",
@@ -23,13 +26,13 @@ const config: ManagementConfig = {
   "filters": true,
   "fields": [
     {
-      "name": "parentId",
+      "name": "parentId", "initial": 0,
       "label": "parentDepartment",
       "kind": "number"
     },
     {
       "name": "name",
-      "label": "departmentName",
+      "label": "departmentName", requiredMessage: "enterADepartmentName", placeholder: "forExampleProductEngineering",
       "required": true, "maxLength": 100
     },
     {
@@ -46,7 +49,7 @@ const config: ManagementConfig = {
     },
     {
       "name": "email",
-      "label": "email", "maxLength": 255, "email": true
+      "label": "contactEmail", "maxLength": 255, "email": true
     },
     {
       "name": "sortOrder",
@@ -111,11 +114,11 @@ export default function DepartmentPage(props: PageProps) {
     }
     if (editing) findCurrent(rows)?.children?.forEach(collectDescendants)
     const map = (items: ManagementRow[]): Record<string, unknown>[] => items.map((row) => ({
-      id: row.id, value: row.id, title: String(row.name ?? ''), disabled: row.id === editing?.id || blocked.has(row.id),
+      id: row.id, value: row.id, title: String(row.name ?? '') + (row.status === 0 ? t('disabledSuffix') : ''), disabled: row.id === editing?.id || blocked.has(row.id),
       children: row.children ? map(row.children) : undefined
     }))
     return <TreeSelect style={{ width: '100%' }} allowClear treeData={[{ id: 0, value: 0, title: t('rootDepartment'), children: map(rows) }]} placeholder={t('parentDepartment')} />
-  }} rowAction={(row, _reload, createChild) => can(props.user, 'system:department:create')
-    ? <Button type="link" onClick={() => createChild(row.id)}>{t('addChildDepartment')}</Button>
+  }} rowAction={(row, _reload, createChild, busy) => can(props.user, 'system:department:create')
+    ? <Button type="link" disabled={busy} onClick={() => createChild(row.id)}>{t('addChildDepartment')}</Button>
     : null} />
 }

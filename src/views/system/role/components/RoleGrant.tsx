@@ -1,4 +1,4 @@
-import { Alert, Button, Modal, Spin, Tree } from 'antd'
+import { Alert, App, Button, Modal, Spin, Tree } from 'antd'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,12 +8,21 @@ import type { ManagementRow, PageProps } from '../../../../components/Management
 interface MenuOption {
   id: number
   title: string
+  type: number
+  permission: string | null
   status: number
   children?: MenuOption[]
 }
 
 function treeNodes(options: MenuOption[], t: (key: string) => string): { key: number; title: ReactNode; children?: ReturnType<typeof treeNodes> }[] {
-  return options.map(({ id, title, status, children }) => ({ key: id, title: <span>{title}{status === 0 && <small> · {t('disabledTreeSuffix')}</small>}</span>, children: children && treeNodes(children, t) }))
+  return options.map(({ id, title, status, type, permission, children }) => ({
+    key: id,
+    title: <span>{title} <small>
+      {type === 1 ? t('directory') : type === 2 ? t('page') : permission}
+      {status === 0 && t('disabledTreeSuffix')}
+    </small></span>,
+    children: children && treeNodes(children, t)
+  }))
 }
 
 export default function RoleGrant({ token, role, onExpired, onClose }: PageProps & {
@@ -21,6 +30,7 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const { message } = App.useApp()
   const [options, setOptions] = useState<MenuOption[]>()
   const [checked, setChecked] = useState<number[]>([])
   const [error, setError] = useState('')
@@ -62,7 +72,10 @@ export default function RoleGrant({ token, role, onExpired, onClose }: PageProps
     setError('')
     try {
       await request(endpoint, { token, method: 'PUT', json: { menuIds: checked }, signal: controller.signal })
-      if (!controller.signal.aborted) onClose()
+      if (!controller.signal.aborted) {
+        void message.success(t('permissionsSavedHint'))
+        onClose()
+      }
     } catch (error) {
       if (controller.signal.aborted) return
       if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) onExpired()

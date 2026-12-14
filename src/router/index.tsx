@@ -1,15 +1,17 @@
+import { useLocalProfile } from '../views/profile/useLocalProfile'
+import { appTitle } from '../config/app'
 import { clearScreenLock } from '../layout/screen-lock'
 import { finishStartup } from '../startup'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
-import { Button, Modal } from 'antd'
+import { App, Button, Modal } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../api/client'
 import { saveCredential, storedCredential } from '../auth/credential'
 import { can } from '../auth/permissions'
 import type { Session } from '../auth/types'
 import RouteError from '../views/error'
-import { collectPages, collectRedirects, routePathMatches } from './menu'
+import { loginDestination, collectPages, collectRedirects, routePathMatches } from './menu'
 import { getSystemPage, systemPages } from './system-pages'
 
 const Layout = lazy(() => import('../layout'))
@@ -26,7 +28,21 @@ export default function AppRouter() {
   const [session, setSession] = useState<Session>()
   const [loadError, setLoadError] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [returnTo, setReturnTo] = useState('/')
+  const { message } = App.useApp()
+  const localProfile = useLocalProfile(session?.user)
+  const path = location.pathname
+  const login = routePathMatches(path, '/login')
+  const recovery = routePathMatches(path, '/forgot-password')
+  const missing = routePathMatches(path, '/404')
+  const menus = collectPages(session?.routes ?? [], '', [], false, (node) =>
+    node.name && i18n.getFixedT('zh-CN', 'routes')(node.name) === node.title
+      ? t('routes:' + node.name, { defaultValue: node.title })
+      : node.title
+  )
+  const pageTitle = missing ? '404' : recovery ? t('routes:ForgotPassword') : login ? t('routes:Login')
+    : routePathMatches(path, '/profile') ? t('routes:Profile')
+    : menus.find(page => routePathMatches(page.path, path))?.title ?? t('routes:Dashboard')
+  useEffect(() => { document.title = pageTitle + ' - ' + appTitle }, [pageTitle])
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -36,6 +52,9 @@ export default function AppRouter() {
     saveCredential(null)
     setCredential(null)
     setSession(undefined)
+    setLogoutConfirmOpen(false)
+    setLogoutError(false)
+    setLoadError(false)
   })
 
   useEffect(() => {
@@ -60,10 +79,13 @@ export default function AppRouter() {
     setRefreshing(true)
     try {
       const data = await api.session(token)
+      if (storedCredential()?.token !== token) return
+      void message.success(t('permissionsUpdated'))
       setSession((previous) => previous === session ? data : previous)
     } catch (error) {
-      if (storedCredential()?.token === token && error instanceof ApiError &&
-        (error.status === 401 || String(error.code) === '10002')) expire()
+      if (storedCredential()?.token !== token) return
+      if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) expire()
+      else void message.error(error instanceof ApiError ? error.message : t('sessionLoadFailed'))
     } finally {
       setRefreshing(false)
     }
@@ -75,9 +97,11 @@ export default function AppRouter() {
     setLogoutError(false)
     try {
       await api.logout(token)
+      if (storedCredential()?.token !== token) return
       expire()
       void navigate('/login', { replace: true })
     } catch (error) {
+      if (storedCredential()?.token !== token) return
       if (error instanceof ApiError && (error.status === 401 || String(error.code) === '10002')) {
         expire()
         void navigate('/login', { replace: true })
@@ -100,12 +124,15 @@ export default function AppRouter() {
       </Suspense>
     )
 
+  if (!credential && !login) {
+    const destination = (path === '/' ? '/dashboard' : path) + location.search + location.hash
+    return <Navigate replace to={'/login?redirect=' + encodeURIComponent(destination)} />
+  }
   if (!credential)
     return (
       <Suspense fallback={<main className="login" role="status">{t('loadingPage')}</main>}>
         <Login
           onLogin={(next, data, remember) => {
-            setReturnTo(routePathMatches(location.pathname, '/login') ? '/' : location.pathname + location.search)
             saveCredential(next, remember)
             setLoadError(false)
             setSession(data)
@@ -136,12 +163,7 @@ export default function AppRouter() {
       </main>
     )
 
-  if (routePathMatches(location.pathname, '/login')) return <Navigate replace to={returnTo} />
-  const menus = collectPages(session.routes, '', [], false, (node) =>
-    node.name && i18n.getFixedT('zh-CN', 'routes')(node.name) === node.title
-      ? t(`routes:${node.name}`, { defaultValue: node.title })
-      : node.title
-  )
+  if (login) return <Navigate replace to={loginDestination(location.search)} />
   const pages = menus.flatMap((menu) => {
     const definition = getSystemPage(menu.component)
     return definition ? [{ ...menu, definition }] : []
@@ -163,7 +185,7 @@ export default function AppRouter() {
     if (!target.hash && location.hash) target.hash = location.hash
     return <Navigate replace to={target.pathname + target.search + target.hash} />
   }
-  if (routePathMatches(location.pathname, '/')) return <Navigate replace to={'/dashboard' + location.search} />
+  if (routePathMatches(location.pathname, '/')) return <Navigate replace to={'/dashboard' + location.search + location.hash} />
   const home = routePathMatches(location.pathname, '/dashboard')
   const denied = Boolean(current) || Object.values(systemPages).some(
     ({ path }) => routePathMatches(path, location.pathname)
@@ -171,12 +193,12 @@ export default function AppRouter() {
 
   if (!home && !CurrentPage) return <RouteError forbidden={denied} />
 
-  const displayName = session.user.displayName || session.user.username
+  const { displayName, avatar } = localProfile
   const token = credential.token
   const account = session.user
   function renderPage(path: string) {
-    if (path === '/dashboard') return <Dashboard displayName={displayName} pages={visiblePages} />
-    if (path === '/profile') return <Profile token={token} user={account} onExpired={expire} />
+    if (routePathMatches(path, '/dashboard')) return <Dashboard displayName={displayName} pages={visiblePages} />
+    if (routePathMatches(path, '/profile')) return <Profile token={token} user={account} onExpired={expire} />
     const available = pages.find((page) => routePathMatches(page.path, path) && (!page.definition.permission || can(account, page.definition.permission)))
     const Page = available?.definition.page
     return Page ? <Page token={token} user={account} onExpired={expire} /> : null
@@ -185,10 +207,12 @@ export default function AppRouter() {
     <Suspense fallback={<main className="login" role="status">{t('loadingPage')}</main>}>
       <>
         <Layout
+          key={account.id}
           home={home}
           current={current}
           visiblePages={visiblePages}
           displayName={displayName}
+          avatar={avatar}
           logoutError={logoutError}
           loggingOut={loggingOut}
           refreshing={refreshing}

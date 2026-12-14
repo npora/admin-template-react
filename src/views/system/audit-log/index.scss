@@ -1,7 +1,28 @@
-.audit-time-range {
-  display: grid;
-  gap: 8px;
-  width: min(100%, 380px);
+.management .audit-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 
-  .ant-picker { min-width: 0; width: 100%; }
+  > label, .audit-time-range {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .audit-time-range { grid-column: span 2; }
+  .ant-picker, .ant-select { min-width: 0; width: 100%; }
+  .audit-filter-actions { display: flex; gap: 12px; }
+
+  @media (max-width: 720px) {
+    grid-template-columns: 1fr;
+    .audit-time-range { grid-column: auto; }
+  }
+}
+
+@media (max-width: 540px) {
+  .audit-time-popup .ant-picker-panel-container {
+    max-width: calc(100vw - 24px);
+    max-height: 75dvh;
+    overflow: auto;
+  }
+  .audit-time-popup .ant-picker-datetime-panel { flex-direction: column; }
+  .audit-time-popup .ant-picker-time-panel { max-height: 165px; }
 }

@@ -12,7 +12,7 @@
 
 - 总官网为 https://www.npora.live/，React 演示为 https://react.npora.live/，Vue 演示为 https://vue.npora.live/。线上构建与部署配置归同级 `../online-npora/react/`，通过固定的源码提交构建。
 - 修改页面、接口、权限、构建或配置时，同一任务检查 `online-npora/react/`，同步受影响的版本引用、文档、配置及验收。纯内部修改也要记录对演示的影响判断。
-- 由主 agent 按工作区规则分派模板与线上站点工作，复核双方改动和验证结果。验证登录、路由、同源 API、PWA 和只读权限。React 公开演示使用独立后端与数据库，源码模板继续保留业务写入能力。
+- 由主 agent 按工作区规则分派模板与线上站点工作，复核双方改动和验证结果。验证登录、路由、同源 API、PWA 和只读权限。React 与 Vue 公开演示共用同一个 API Worker 与 D1，源码模板继续保留业务写入能力。
 - 本仓库只维护纯净 React 前端、正式 MySQL 初始化和迁移脚本及开发文档。演示页面、演示 API、示例数据、Cloudflare 绑定和部署配置由 `../online-npora/react/` 维护。改动在线入口或数据库指南时，同步检查总官网 `../online-npora/www/`。
 
 ## 目录与路由
@@ -21,7 +21,7 @@
 - 页面按 Vue 主模板的目录与组件标识维护，入口使用 `src/views/<页面>/index.tsx` 或 `src/views/system/<模块>/index.tsx`。页面专用组件放在该页面下的 `components/`。
 - `src/router/` 管理静态入口、动态路由解析和页面白名单。系统页面在 `system-pages.ts` 注册后，仍须匹配当前会话下发的路由和列表权限。
 - `src/api/` 管理请求与接口类型，`src/auth/` 管理凭证和权限逻辑，`src/config/` 放共享配置。样式使用 Sass，界面词条在 `src/locales/` 同步维护。
-- `database/` 维护正式 MySQL 初始化和迁移 SQL。其结构与 Vue 模板保持一致；修改时对照 `../admin-template/database/`，同时检查线上 React 演示所使用的独立数据模型及 [SQL 在线指南](https://react.npora.live/database/)是否受影响。
+- `database/` 维护正式 MySQL 初始化和迁移 SQL。其结构与 Vue 模板保持一致；修改时对照 `../admin-template/database/`，同时检查线上 Vue、React 演示共用的 D1 数据模型及 [SQL 在线指南](https://www.npora.live/database/)是否受影响。
 
 
 ## 界面与构建

@@ -25,7 +25,10 @@ export default function SessionList({ token, endpoint, onExpired, own = false, r
   useEffect(()=>{
     const controller=new AbortController()
     request<Entry[]>(endpoint,{token,signal:controller.signal}).then(data=>{
-      if(!controller.signal.aborted)setEntries(data)
+      if(!controller.signal.aborted) {
+        setLoadError('')
+        setEntries(data)
+      }
     }).catch((reason:unknown)=>{
       if(controller.signal.aborted)return
       if(reason instanceof ApiError&&(reason.status===401||String(reason.code)==='10002'))onExpired()
@@ -55,7 +58,7 @@ export default function SessionList({ token, endpoint, onExpired, own = false, r
       refresh()
     }}>{t('tryAgain')}</Button>} />}
     {error&&<Alert type="error" title={error} />}
-    <Table<Entry> rowKey="id" loading={loading} dataSource={entries} pagination={false} size="middle"
+    <Table<Entry> rowKey="id" loading={loading} dataSource={loadError ? [] : entries} scroll={{ x: 'max-content' }} pagination={false} size="middle"
       locale={{emptyText:t('profile:sessionsEmpty')}} columns={[
         {title:t('profile:sessionsStatus'),render:(_,row)=><Tag>{t(row.current?'profile:sessionsCurrent':'profile:sessionsOther')}</Tag>},
         {title:t('profile:sessionsCreatedAt'),render:(_,row)=>formatDate(row.createdAt,preferences.timeZone)},

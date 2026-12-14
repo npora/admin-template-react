@@ -26,6 +26,7 @@ interface LayoutProps {
   current?: MenuPage
   visiblePages: MenuPage[]
   displayName: string
+  avatar?: string
   logoutError: boolean
   loggingOut: boolean
   onLogout: () => void
@@ -45,7 +46,7 @@ const icons = {
 }
 
 export default function Layout({
-  home, current, visiblePages, displayName, logoutError, loggingOut, onLogout, onRelogin, refreshing, onRefresh, renderPage
+  home, current, visiblePages, displayName, avatar, logoutError, loggingOut, onLogout, onRelogin, refreshing, onRefresh, renderPage
 }: LayoutProps) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -127,7 +128,7 @@ export default function Layout({
       .filter(Boolean).join(' ').normalize('NFKC').toLowerCase()
     return normalizedTerms.every((term) => searchable.includes(term))
   }).slice(0,12)
-  function openSearchResult(target: MenuPage) { closeSearch(); navigate(menuAddress(target)) }
+  function openSearchResult(target: MenuPage) { setMobileOpen(false); closeSearch(); navigate(menuAddress(target)) }
   function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing || !searchResults.length) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -146,18 +147,41 @@ export default function Layout({
     onClick={() => setMobileOpen(false)}><HomeOutlined /><span>{t('routes:Dashboard')}</span></Link>
 
   const opened = Object.entries(visited)
-  const tabs = visiblePages.filter(page => page.fixedTab || page.path in visited)
+  const tabPages: MenuPage[] = [...visiblePages, { path: '/profile', title: t('profile:title'), component: 'profile/index', hidden: false }]
+  const tabs = tabPages.filter(page => page.fixedTab || page.path in visited)
     .sort((a,b) => Number(Boolean(b.fixedTab)) - Number(Boolean(a.fixedTab)) ||
       opened.findIndex(([key])=>key===a.path) - opened.findIndex(([key])=>key===b.path))
   const closable = (target: string) => target !== '/dashboard' && !tabs.find(item=>item.path===target)?.fixedTab
-  function closeTabs(targets: string[]) {
+  function closeTabs(targets: string[], autoSelect = true) {
     const currentIndex = tabs.findIndex(page => page.path === path)
     setVisited(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!targets.includes(key))))
     setVersions(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!targets.includes(key))))
-    if (targets.includes(path)) {
+    if (autoSelect && targets.includes(path)) {
       const remaining = tabs.filter(page => !targets.includes(page.path))
       const next = remaining[currentIndex] ?? remaining[currentIndex - 1]
       navigate(next ? visited[next.path] ?? menuAddress(next) : '/dashboard', { replace: true })
+    }
+  }
+  function tabMenu(target: string) {
+    return {
+      items: [
+        { key: 'refresh', label: t('refreshTab') },
+        { key: 'current', label: t('closeCurrentTab'), disabled: !closable(target) },
+        { key: 'others', label: t('closeOtherTabs') },
+        { key: 'all', label: t('closeAllTabs') }
+      ],
+      onClick: ({ key }: { key: string }) => {
+        if (key === 'refresh') {
+          setVersions(previous => ({ ...previous, [target]: (previous[target] ?? 0) + 1 }))
+          if (target !== path) navigate(visited[target] ?? target)
+        } else if (key === 'current' && closable(target)) {
+          closeTabs([target])
+        } else if (key === 'others' || key === 'all') {
+          const keep = key === 'all' ? '/dashboard' : target
+          closeTabs(Object.keys(visited).filter(item => closable(item) && item !== keep), false)
+          if (keep !== path && closable(path)) navigate(visited[keep] ?? keep, { replace: true })
+        }
+      }
     }
   }
   const retained = visiblePages.filter(page=>page.path !== path && page.path in visited &&
@@ -226,13 +250,10 @@ export default function Layout({
                 title: t('clearCache'), content: t('clearCacheConfirm'), okText: t('clearCache'), cancelText: t('cancel'),
                 onOk: () => window.location.reload()
               })
-              if (key === 'logout') Modal.confirm({
-                title: t('signOut'), content: t('signOutConfirm'), okText: t('signOut'), cancelText: t('cancel'),
-                okButtonProps: { danger: true }, onOk: onLogout
-              })
+              if (key === 'logout') onLogout()
             } }}>
               <button type="button" className="workspace__account" aria-label={t('userMenu')}>
-                <Avatar shape="square" size={30} icon={<UserOutlined />} />
+                <Avatar shape="square" size={30} src={avatar || undefined} icon={<UserOutlined />} />
                 {!mobile && <><span>{displayName}</span><DownOutlined /></>}
               </button>
             </Dropdown>
@@ -240,20 +261,16 @@ export default function Layout({
           </div>
         </header>
         {preferences.tabs && !mobile && <nav className={`workspace__tabs workspace__tabs--${preferences.tabStyle}`} aria-label={t('showTabs')}>
-          <Link to="/dashboard" aria-current={home ? 'page' : undefined}>{t('routes:Dashboard')}</Link>
-          {tabs.map(page=><span className="workspace__tab" key={page.path}>
+          <Dropdown trigger={['contextMenu']} menu={tabMenu('/dashboard')}>
+            <Link to="/dashboard" aria-current={home ? 'page' : undefined}>{t('routes:Dashboard')}</Link>
+          </Dropdown>
+          {tabs.map(page => <Dropdown key={page.path} trigger={['contextMenu']} menu={tabMenu(page.path)}>
+            <span className="workspace__tab">
             <Link to={visited[page.path] ?? menuAddress(page)} aria-current={page.path === path ? 'page' : undefined}>{page.title}</Link>
             {closable(page.path)&&<button type="button" aria-label={t('closeTab',{value:page.title})}
               onClick={()=>closeTabs([page.path])}><CloseOutlined /></button>}
-          </span>)}
-          <Dropdown trigger={['click']} menu={{items:[
-            {key:'refresh',label:t('refreshTab')},{key:'current',label:t('closeCurrentTab'),disabled:!closable(path)},
-            {key:'others',label:t('closeOtherTabs')},{key:'all',label:t('closeAllTabs')}
-          ],onClick:({key})=>{
-            if(key==='refresh')setVersions(previous=>({...previous,[path]:(previous[path]??0)+1}))
-            if(key==='current'&&closable(path))closeTabs([path])
-            if(key==='others'||key==='all')closeTabs(Object.keys(visited).filter(target=>closable(target)&&(key==='all'||target!==path)))
-          }}}><Button type="text" className="workspace__tabs-menu" aria-label={t('moreActions')} icon={<MoreOutlined />} /></Dropdown>
+          </span></Dropdown>)}
+          <Dropdown trigger={['click']} menu={tabMenu(path)}><Button type="text" className="workspace__tabs-menu" aria-label={t('moreActions')} icon={<MoreOutlined />} /></Dropdown>
         </nav>}
         {[path,...retained].map(pagePath=><Activity key={pagePath} mode={pagePath === path ? 'visible' : 'hidden'}>
           <PageContent key={versions[pagePath] ?? 0} transition={preferences.transition}>
@@ -264,7 +281,7 @@ export default function Layout({
         </Activity>)}
       </div>
       {preferences.watermark && <Watermark content={appTitle} className="workspace__watermark" />}
-      <Modal className="workspace__menu-search" width="min(540px, calc(100vw - 32px))" title={t('menuSearch')} open={searchOpen} onCancel={closeSearch} footer={null} afterOpenChange={open => {
+      <Modal centered className="workspace__menu-search" width="min(540px, calc(100vw - 32px))" title={t('menuSearch')} open={searchOpen} onCancel={closeSearch} footer={null} afterOpenChange={open => {
         if (open) document.getElementById('workspace-menu-search')?.focus()
       }}>
         <Input id="workspace-menu-search" role="combobox" aria-autocomplete="list" aria-expanded={searchResults.length > 0}

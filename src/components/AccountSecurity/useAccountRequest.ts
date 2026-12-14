@@ -8,7 +8,10 @@ export function useAccountRequest(token: string, onExpired: () => void) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => () => active.current?.abort(), [token])
+  useEffect(() => () => {
+    active.current?.abort()
+    active.current = undefined
+  }, [token])
 
   async function run<T>(endpoint: string, options: { method?: 'GET' | 'POST' | 'DELETE'; json?: object }, done: (result: T) => void) {
     if (active.current) return
@@ -24,8 +27,10 @@ export function useAccountRequest(token: string, onExpired: () => void) {
       if (reason instanceof ApiError && (reason.status === 401 || String(reason.code) === '10002')) onExpired()
       else setError(reason instanceof ApiError ? reason.message : t('tryAgain'))
     } finally {
-      if (active.current === controller) active.current = undefined
-      if (!controller.signal.aborted) setBusy(false)
+      if (active.current === controller) {
+        active.current = undefined
+        setBusy(false)
+      }
     }
   }
 

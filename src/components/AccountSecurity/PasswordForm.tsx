@@ -1,4 +1,4 @@
-import { Alert, Button, Form, Input, Spin } from 'antd'
+import { Alert, App, Button, Form, Input, Spin } from 'antd'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, request } from '../../api/client'
@@ -15,6 +15,7 @@ export default function PasswordForm({ token, endpoint, administrator = false, s
   onSaved: () => void
 }) {
   const { t } = useTranslation()
+  const { message } = App.useApp()
   const [form] = Form.useForm<Values>()
   const { busy, error, run } = useAccountRequest(token, onExpired)
   const [statusResult, setStatusResult] = useState<{ token: string; attempt: number; enabled: boolean }>()
@@ -44,6 +45,7 @@ export default function PasswordForm({ token, endpoint, administrator = false, s
 
   return (
     <Spin spinning={Boolean(showTotp && !statusReady && !statusError)}>
+      {!administrator && <p>{t('changePasswordDescription')}</p>}
       {statusError && (
         <Alert
           type="error"
@@ -59,6 +61,7 @@ export default function PasswordForm({ token, endpoint, administrator = false, s
           onFinish={({ currentPassword, newPassword, totpCode }: Values) => {
             void run(endpoint, { method: 'POST', json: { currentPassword, newPassword, totpCode: totpCode || undefined } }, () => {
               form.resetFields()
+              if (!administrator) void message.success(t('passwordUpdated'))
               onSaved()
             })
           }}

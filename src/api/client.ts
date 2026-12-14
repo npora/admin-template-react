@@ -85,8 +85,8 @@ export async function request<T>(
 }
 
 export const api = {
-  login: (json: { username: string; password: string; totpCode?: string; rememberMe: boolean }) =>
-    request<{ accessToken: string; expiresAt?: number }>('/auth/login', { json }),
+  login: (json: { username: string; password: string; totpCode?: string; rememberMe: boolean }, signal?: AbortSignal) =>
+    request<{ accessToken: string; expiresAt?: number }>('/auth/login', { json, signal }),
   resetPassword: (
     json: { username: string; totpCode: string; newPassword: string },
     signal: AbortSignal

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { Link } from 'react-router'
 import { Alert, App as AntApp, Button, Checkbox, Form, Input, Tag } from 'antd'
@@ -24,6 +24,8 @@ export default function Login({
 }) {
   const { t } = useTranslation()
   const { notification } = AntApp.useApp()
+  const active = useRef<AbortController | null>(null)
+  useEffect(() => () => active.current?.abort(), [])
   const [pending, setPending] = useState(false)
   const [totp, setTotp] = useState(authenticatorEnabled)
   const [totpRequired, setTotpRequired] = useState(false)
@@ -43,7 +45,9 @@ export default function Login({
   }, [retryAt])
 
   async function submit(fields: LoginFields) {
-    if (pending || Date.now() < retryAt) return
+    if (active.current || Date.now() < retryAt) return
+    const controller = new AbortController()
+    active.current = controller
     const remember = Boolean(fields.remember)
     setPending(true)
     setError('')
@@ -53,9 +57,13 @@ export default function Login({
         password: fields.password,
         rememberMe: remember,
         totpCode: totp ? fields.totpCode?.trim() || undefined : undefined
-      })
+      }, controller.signal)
       try {
-        const session = await api.session(login.accessToken)
+        const session = await api.session(login.accessToken, controller.signal)
+        if (controller.signal.aborted) {
+          void api.logout(login.accessToken).catch(() => {})
+          return
+        }
         notification.success({
           title: t('signedInSuccessfully'),
           description: t('signInWelcome', { name: session.user.displayName || session.user.username }),
@@ -67,19 +75,21 @@ export default function Login({
         throw error
       }
     } catch (error) {
+      if (controller.signal.aborted) return
       if (error instanceof ApiError) {
         if (String(error.code) === '10003') {
           setTotp(true)
           setTotpRequired(true)
         }
-        if (error.status === 429 && error.retryAt > Date.now()) {
+        if (error.status === 429 && Number.isSafeInteger(error.retryAt) && error.retryAt > Date.now()) {
           setNow(Date.now())
           setRetryAt(error.retryAt)
         }
         setError(error.message)
       } else setError(t('signInNetworkError'))
     } finally {
-      setPending(false)
+      active.current = null
+      if (!controller.signal.aborted) setPending(false)
     }
   }
 
@@ -88,7 +98,7 @@ export default function Login({
       <div className="login__language"><LanguageSwitch /></div>
       <section className="login__brand" aria-label={appTitle}>
         <div className="login__brand-copy">
-          <span className="login__mark" aria-hidden="true">N</span>
+          <span className="login__mark" aria-hidden="true">{appTitle.charAt(0).toUpperCase()}</span>
           <h1>{appTitle}</h1>
           <p>{t('reactStarterTagline')}</p>
         </div>

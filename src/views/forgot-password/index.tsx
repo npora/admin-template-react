@@ -1,9 +1,9 @@
 import { ArrowLeftOutlined, LockOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import LanguageSwitch from '../../components/LanguageSwitch'
-import { Button, Form, Input } from 'antd'
+import { App, Button, Form, Input } from 'antd'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, ApiError } from '../../api/client'
 
 interface RecoveryFields {
@@ -18,14 +18,15 @@ export default function PasswordRecovery({ onReset }: { onReset: () => void }) {
   const [form] = Form.useForm<RecoveryFields>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const [complete, setComplete] = useState(false)
+  const { message } = App.useApp()
+  const navigate = useNavigate()
   const request = useRef<AbortController>(undefined)
   const contact = import.meta.env.VITE_PASSWORD_RESET_CONTACT?.trim()
 
   useEffect(() => () => request.current?.abort(), [])
 
   async function submit({ username, totpCode, newPassword }: RecoveryFields) {
-    if (request.current || complete) return
+    if (request.current) return
     const controller = new AbortController()
     request.current = controller
     setPending(true)
@@ -35,7 +36,8 @@ export default function PasswordRecovery({ onReset }: { onReset: () => void }) {
       if (controller.signal.aborted) return
       onReset()
       form.resetFields()
-      setComplete(true)
+      void message.success(t('passwordUpdated'))
+      void navigate('/login', { replace: true })
     } catch (error) {
       if (!controller.signal.aborted)
         setError(error instanceof ApiError ? error.message : t('tryAgain'))
@@ -51,9 +53,6 @@ export default function PasswordRecovery({ onReset }: { onReset: () => void }) {
       <section className="login__card">
         <h1><LockOutlined /> {t('recoverPassword')}</h1>
         <p>{t('recoverPasswordDescription')}</p>
-        {complete ? (
-          <p role="status">{t('passwordUpdated')}</p>
-        ) : (
           <Form form={form} layout="vertical" disabled={pending} onFinish={submit}>
             <Form.Item name="username" label={t('username')} rules={[{ required: true, whitespace: true, message: t('enterYourUsername') }]}>
               <Input autoComplete="username" maxLength={64} />
@@ -78,7 +77,6 @@ export default function PasswordRecovery({ onReset }: { onReset: () => void }) {
             {error && <p role="alert">{error}</p>}
             <Button type="primary" htmlType="submit" loading={pending} block>{t('resetPassword')}</Button>
           </Form>
-        )}
         <p>{contact ? t('passwordResetContact', { contact }) : t('passwordResetAdministrator')}</p>
         <Link to="/login"><ArrowLeftOutlined /> {t('backToSignIn')}</Link>
       </section>

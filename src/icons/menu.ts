@@ -1,11 +1,13 @@
 import {
   ApartmentOutlined, AppstoreOutlined, AuditOutlined, BellOutlined, BookOutlined, CalendarOutlined,
-  DownloadOutlined, EditOutlined, FileOutlined, FileTextOutlined, FolderOpenOutlined, HomeOutlined,
+  DesktopOutlined, IdcardOutlined, DownloadOutlined, EditOutlined, FileOutlined, FileTextOutlined, FolderOpenOutlined, HomeOutlined,
   LockOutlined, MenuOutlined, PieChartOutlined, SearchOutlined, SettingOutlined, UserOutlined
 } from '@ant-design/icons'
 import { localIcons } from './local'
 
-export const menuIcons = {
+export const antIcons = {
+  monitor: DesktopOutlined,
+  management: IdcardOutlined,
   house: HomeOutlined,
   user: UserOutlined,
   'office-building': ApartmentOutlined,
@@ -25,9 +27,10 @@ export const menuIcons = {
   calendar: CalendarOutlined,
   'data-analysis': PieChartOutlined,
   'pie-chart': PieChartOutlined,
-  search: SearchOutlined,
-  ...localIcons
+  search: SearchOutlined
 }
+
+export const menuIcons = { ...antIcons, ...localIcons }
 
 export function getMenuIcon(name?: string) {
   return name && Object.hasOwn(menuIcons, name) ? menuIcons[name as keyof typeof menuIcons] : undefined
