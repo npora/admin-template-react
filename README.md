@@ -33,7 +33,9 @@ React 与 [Vue 模板](https://github.com/npora/admin-template) 共用后端接�
 npm run check:all
 ```
 
-正式权限及字典模型见 [数据库初始化](database/README.md)和 [SQL 在线指南](https://react.npora.live/database/)，共享后端协议见 [接口契约](https://github.com/npora/admin-template/blob/main/docs/api.md)。模板只交付 React 前端、MySQL 初始化与迁移脚本及开发文档；在线演示、演示 API、隔离数据和 Cloudflare 部署由 [Npora Online](https://github.com/npora/online/tree/main/react) 管理。
+正式权限及字典模型见 [数据库初始化](database/README.md)和 [SQL 在线指南](https://www.npora.live/database/)，共享后端协议见 [接口契约](https://github.com/npora/admin-template/blob/main/docs/api.md)。Go 和 Node.js 后端示例的接入步骤与开发进度见 [API 接入指南](https://www.npora.live/api-guide/)。
+
+模板只交付 React 前端、MySQL 初始化与迁移脚本及开发文档。在线演示、演示 API、隔离数据和 Cloudflare 部署由 [Npora Online](https://github.com/npora/online/tree/main/react) 管理。
 
 可使用 [生成器](https://github.com/npora/create-admin)创建 Vue 或 React 纯净项目：运行命令后选择 React 即可，生成器不会询问包管理器、配置 API 地址或安装依赖。项目生成后，请按自己的环境安装依赖，并手动修改 `.env.development` 中的 `VITE_API_URL`；后端接口以[接口契约](https://github.com/npora/admin-template/blob/main/docs/api.md)为准。
 
