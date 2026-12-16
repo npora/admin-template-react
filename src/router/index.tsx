@@ -11,15 +11,24 @@ import { api, ApiError, isUnauthorizedError } from '../api/client'
 import { saveCredential, storedCredential } from '../auth/credential'
 import { can } from '../auth/permissions'
 import type { Session } from '../auth/types'
-import RouteError from '../views/error'
+import Login from '../views/login'
 import { loginDestination, collectPages, collectRedirects, routePathMatches } from './menu'
 import { getSystemPage, systemPages } from './system-pages'
 
+const ErrorPage = lazyPage(() => import('../views/error'))
 const Layout = lazyPage(() => import('../layout'))
 const Dashboard = lazyPage(() => import('../views/dashboard'))
-const Login = lazyPage(() => import('../views/login'))
 const Profile = lazyPage(() => import('../views/profile'))
 const PasswordRecovery = lazyPage(() => import('../views/forgot-password'))
+
+function RouteError({ forbidden }: { forbidden: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <Suspense fallback={<main className="login" role="status">{t('loadingPage')}</main>}>
+      <ErrorPage forbidden={forbidden} />
+    </Suspense>
+  )
+}
 
 export default function AppRouter() {
   const { t, i18n } = useTranslation()
@@ -137,16 +146,14 @@ export default function AppRouter() {
   }
   if (!credential)
     return (
-      <Suspense fallback={<main className="login" role="status">{t('loadingPage')}</main>}>
-        <Login
-          onLogin={(next, data, remember) => {
-            saveCredential(next, remember)
-            setLoadError(false)
-            setSession(data)
-            setCredential(next)
-          }}
-        />
-      </Suspense>
+      <Login
+        onLogin={(next, data, remember) => {
+          saveCredential(next, remember)
+          setLoadError(false)
+          setSession(data)
+          setCredential(next)
+        }}
+      />
     )
 
   if (!session)

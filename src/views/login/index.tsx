@@ -3,7 +3,7 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { Link } from 'react-router'
 import { Alert, App as AntApp, Button, Checkbox, Form, Input, Tag } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError } from '../../api/client'
+import { api, ApiError, prefetchTransport } from '../../api/client'
 import type { Session } from '../../auth/types'
 import type { Credential } from '../../auth/credential'
 import { appTitle, authenticatorEnabled, demoEnabled, tokenStorageMode } from '../../config/app'
@@ -105,7 +105,7 @@ export default function Login({
         <small>Powered by Npora</small>
       </section>
       <div className="login__content">
-        <Form<LoginFields> className="login__card" onFinish={submit} disabled={pending} requiredMark={false}>
+        <Form<LoginFields> className="login__card" onFocus={prefetchTransport} onFinish={submit} disabled={pending} requiredMark={false}>
           <div className="login__mobile-brand"><Brand /></div>
           <header>
             <h1>{t('welcomeBack')}</h1>

@@ -18,7 +18,7 @@
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: radial-gradient(ellipse at top left, #d6e4ff, transparent 62%), #f3f6fa;
+  background: radial-gradient(ellipse at top left, var(--np-primary-soft), transparent 62%), var(--np-bg-page);
 }
 .login__card,
 .panel {
@@ -45,7 +45,7 @@
   align-items: stretch;
   justify-items: stretch;
   padding: 0;
-  background: radial-gradient(ellipse at bottom right, #409eff1a, transparent 44%), #f5f7fa;
+  background: radial-gradient(ellipse at bottom right, var(--np-primary-soft), transparent 44%), var(--np-bg-page);
 }
 
 .login__brand {
@@ -110,6 +110,11 @@
 .login__card .ant-input-affix-wrapper,
 .login__card .ant-btn-primary {
   min-height: 46px;
+}
+
+.login__card .ant-input::placeholder {
+  color: var(--np-text-regular);
+  opacity: 1;
 }
 
 .login__card .ant-input-affix-wrapper .ant-input-password-icon {

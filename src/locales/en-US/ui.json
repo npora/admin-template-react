@@ -370,7 +370,6 @@
   "metricUserUnit": "",
   "metricItemUnit": "",
   "pageLoading": "Loading page…",
-  "pageLoadFailed": "Could not load the page. Try again.",
   "startupLoading": "Loading your workspace",
   "pageLoadErrorTitle": "Page resources unavailable",
   "pageLoadOffline": "You are offline. Reconnect before refreshing the page.",

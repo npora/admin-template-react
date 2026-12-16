@@ -370,7 +370,6 @@
   "metricUserUnit": "位",
   "metricItemUnit": "个",
   "pageLoading": "正在加载页面",
-  "pageLoadFailed": "页面加载失败，请重试。",
   "startupLoading": "正在加载",
   "pageLoadErrorTitle": "页面资源加载失败",
   "pageLoadOffline": "当前网络已断开。请在恢复连接后刷新页面。",
