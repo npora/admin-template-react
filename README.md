@@ -2,7 +2,7 @@
 
 Npora Admin React 是面向自有 API 的后台前端模板，使用 React、TypeScript、Vite 和 Ant Design，统一通过 `@npora/request` 调用后端。适合需要动态菜单、权限管理和多标签工作台的 React 项目。
 
-**1.2.0** 更新了请求层，并支持限制页面缓存数量、离开编辑页面前确认，以及多个浏览器标签协同检查版本。查看[更新记录](CHANGELOG.md)。
+**1.2.1** 改善登录页文字对比度和移动端输入字号，扩大密码显示按钮的点击区域。查看[更新记录](CHANGELOG.md)。
 
 [![React 操作演示 GIF：从登录进入工作台，再打开用户管理](docs/showcase/overview.gif)](https://react.npora.live/)
 
@@ -26,7 +26,7 @@ React 与 [Vue 模板](https://github.com/npora/admin-template) 共用接口契�
 使用[生成器](https://github.com/npora/create-admin)创建指定版本的 React 项目。
 
 ```sh
-npx @npora/create-admin@1.2.0 my-admin --framework react
+npx @npora/create-admin@1.2.1 my-admin --framework react
 cd my-admin
 ```
 

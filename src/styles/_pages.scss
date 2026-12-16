@@ -28,6 +28,7 @@
   border-radius: 16px;
 }
 .login__card {
+  background: var(--np-bg-container);
   display: grid;
   gap: 1rem;
   width: min(100%, 390px);
@@ -111,6 +112,14 @@
   min-height: 46px;
 }
 
+.login__card .ant-input-affix-wrapper .ant-input-password-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+}
+
 .login__card .ant-input-affix-wrapper .ant-input {
   min-height: 0;
 }
@@ -172,6 +181,9 @@
 }
 
 @media (max-width: 960px) {
+  .login__card .ant-input-affix-wrapper .ant-input {
+    font-size: 16px;
+  }
   .login--split {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -226,7 +238,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: var(--np-text-secondary);
+  color: var(--np-text-regular);
   font-size: 13px;
 }
 
@@ -253,7 +265,7 @@
   font-size: 14px;
 
   header { margin-bottom: 12px; }
-  header p { margin-top: 8px; color: var(--np-text-secondary); }
+  header p { margin-top: 8px; color: var(--np-text-regular); }
   .ant-form-item { margin-bottom: 4px; }
   .ant-input-prefix { color: var(--np-text-secondary); margin-inline-end: 8px; }
 }
