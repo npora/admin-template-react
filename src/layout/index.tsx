@@ -6,11 +6,11 @@ import {
   UserOutlined
 } from '@ant-design/icons'
 import { Avatar, Breadcrumb, Button, Dropdown, Input, Modal, Watermark } from 'antd'
-import { Activity, useEffect, useState } from 'react'
+import { Activity, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { appTitle } from '../config/app'
+import { appTitle, demoEnabled } from '../config/app'
 import Brand from '../components/Brand'
 import LanguageSwitch from '../components/LanguageSwitch'
 import { menuAddress } from '../router/menu'
@@ -60,6 +60,21 @@ export default function Layout({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobile, setMobile] = useState(() => matchMedia('(max-width: 767px)').matches)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const sidebar = useRef<HTMLElement>(null)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!mobileOpen || !mobile) return
+    const trigger = menuTrigger.current
+    sidebar.current?.querySelector<HTMLElement>('a, button')?.focus()
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false)
+    }
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('keydown', close)
+      trigger?.focus({ preventScroll: true })
+    }
+  }, [mobile, mobileOpen])
   const [searchOpen, setSearchOpen] = useState(false)
   const [menuSearch, setMenuSearch] = useState('')
   const [activeSearchResult, setActiveSearchResult] = useState(0)
@@ -105,7 +120,10 @@ export default function Layout({
 
   useEffect(() => {
     const viewport = matchMedia('(max-width: 767px)')
-    const resize = () => setMobile(viewport.matches)
+    const resize = () => {
+      setMobileOpen(false)
+      setMobile(viewport.matches)
+    }
     const change = () => setFullscreen(Boolean(document.fullscreenElement))
     viewport.addEventListener('change', resize)
     document.addEventListener('fullscreenchange', change)
@@ -144,18 +162,24 @@ export default function Layout({
   }
   function closeSearch() { setMenuSearch(''); setActiveSearchResult(0); setSearchOpen(false) }
   const normalizedTerms = menuSearch.normalize('NFKC').trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const searchPages: MenuPage[] = [
+  const searchPages: MenuPage[] = searchOpen ? [
     { path: '/dashboard', title: t('routes:Dashboard'), component: 'dashboard/index', hidden: false, name: 'Dashboard' },
     ...visiblePages
-  ]
-  const searchResults = searchPages.filter((page) => {
+  ] : []
+  const searchResults: MenuPage[] = []
+  for (const page of searchPages) {
+    if (searchResults.length === 12) break
+    if (!normalizedTerms.length) {
+      searchResults.push(page)
+      continue
+    }
     const source = page.name ? i18n.getFixedT('zh-CN', 'routes')(page.name) : ''
     const english = page.name ? i18n.getFixedT('en-US', 'routes')(page.name) : ''
     const known = page.title === source || page.title === english
     const searchable = [page.title, page.path, page.section, ...(known ? [source, english] : [])]
       .filter(Boolean).join(' ').normalize('NFKC').toLowerCase()
-    return normalizedTerms.every((term) => searchable.includes(term))
-  }).slice(0,12)
+    if (normalizedTerms.every((term) => searchable.includes(term))) searchResults.push(page)
+  }
   function openSearchResult(target: MenuPage) { setMobileOpen(false); closeSearch(); navigate(menuAddress(target)) }
   function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing || !searchResults.length) return
@@ -179,18 +203,20 @@ export default function Layout({
   const tabs = tabPages.filter(page => page.fixedTab || page.path in visited)
     .sort((a,b) => Number(Boolean(b.fixedTab)) - Number(Boolean(a.fixedTab)) ||
       (opened.get(a.path) ?? -1) - (opened.get(b.path) ?? -1))
-  const closable = (target: string) => target !== '/dashboard' && !tabs.find(item=>item.path===target)?.fixedTab
+  const fixedTabs = new Set(tabs.filter(page => page.fixedTab).map(page => page.path))
+  const closable = (target: string) => target !== '/dashboard' && !fixedTabs.has(target)
   function closeTabs(targets: string[], keep?: string) {
     guardTabChange(targets, () => removeTabs(targets, keep))
   }
   function removeTabs(targets: string[], keep?: string) {
+    const removed = new Set(targets)
     const currentIndex = tabs.findIndex(page => page.path === path)
-    setVisited(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!targets.includes(key))))
-    setVersions(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!targets.includes(key))))
-    if (keep && targets.includes(path)) {
+    setVisited(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!removed.has(key))))
+    setVersions(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>!removed.has(key))))
+    if (keep && removed.has(path)) {
       navigate(visited[keep] ?? keep, { replace: true })
-    } else if (targets.includes(path)) {
-      const remaining = tabs.filter(page => !targets.includes(page.path))
+    } else if (removed.has(path)) {
+      const remaining = tabs.filter(page => !removed.has(page.path))
       const next = remaining[currentIndex] ?? remaining[currentIndex - 1]
       navigate(next ? visited[next.path] ?? menuAddress(next) : '/dashboard', { replace: true })
     }
@@ -222,7 +248,7 @@ export default function Layout({
 
   return (
     <div className={`shell shell--${mode}${showSidebar ? ' shell--with-sidebar' : ''}${desktopCollapsed ? ' shell--collapsed' : ''}${mobileOpen ? ' shell--mobile-open' : ''}`}>
-      {showSidebar && <aside className="shell__sidebar">
+      {showSidebar && <aside ref={sidebar} id="app-sidebar" className="shell__sidebar">
         {preferences.logo && <Brand />}
         <nav aria-label={t(mode === 'mixed' ? 'secondaryNavigation' : 'primaryNavigation')}>
           {mode === 'sidebar' && homeLink}
@@ -245,10 +271,10 @@ export default function Layout({
         </nav>
       </aside>}
       {mobile && mobileOpen && <button className="shell__mask" type="button" aria-label={t('closeMenu')} onClick={() => setMobileOpen(false)} />}
-      <div className="workspace">
+      <div className="workspace" inert={mobile && mobileOpen}>
         <header>
           <div className="workspace__location">
-            {showSidebar && <Button type="text" shape="circle" icon={desktopCollapsed || (mobile && !mobileOpen) ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            {showSidebar && <Button ref={menuTrigger} aria-controls="app-sidebar" type="text" shape="circle" icon={desktopCollapsed || (mobile && !mobileOpen) ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
               aria-label={t(mobile ? mobileOpen ? 'closeMenu' : 'openMenu' : desktopCollapsed ? 'expandSidebar' : 'collapseSidebar')}
               aria-expanded={mobile ? mobileOpen : !desktopCollapsed}
               onClick={() => mobile ? setMobileOpen(!mobileOpen) : setSidebarCollapsed(!sidebarCollapsed)} />}
@@ -293,6 +319,7 @@ export default function Layout({
             <Button type="text" shape="circle" icon={<SettingOutlined />} aria-label={t('appSettings')} onClick={() => setSettingsOpen(true)} />
           </div>
         </header>
+        {demoEnabled && <div className="workspace__demo" role="note">{t('demoNotice')}</div>}
         {preferences.tabs && !mobile && <nav className={`workspace__tabs workspace__tabs--${preferences.tabStyle}`} aria-label={t('showTabs')}>
           <Dropdown trigger={['contextMenu']} menu={tabMenu('/dashboard')}>
             <Link to="/dashboard" aria-current={home ? 'page' : undefined}>{t('routes:Dashboard')}</Link>

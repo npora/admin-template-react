@@ -120,6 +120,7 @@
   "password": "密码",
   "signIn": "登录",
   "demo": "演示",
+  "demoNotice": "两站共用公开演示数据，每天北京时间 00:00 重置，请勿填写真实信息。",
   "demoCredentialsHint": "演示账号：admin，密码：123456",
   "disabledSuffix": "（禁用）",
   "rootDepartment": "顶级部门",

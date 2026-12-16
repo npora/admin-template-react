@@ -89,6 +89,15 @@
 
 .workspace { min-width: 0; }
 
+.workspace__demo {
+  background: var(--np-primary-soft);
+  color: var(--np-text-regular);
+  padding: 6px 12px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .workspace > header {
   display: flex;
   align-items: center;
@@ -247,7 +256,7 @@
   .shell--mobile-open .shell__sidebar { display: block; }
   .shell__mask { position: fixed; inset: 0; z-index: 109; border: 0; background: rgb(0 0 0 / 35%); }
   .workspace > header { padding: 0 6px; min-height: 54px; }
-  .workspace__actions { gap: 2px; }
+  .workspace__actions { gap: 2px; flex-shrink: 1; flex-wrap: wrap; justify-content: flex-end; }
 }
 
 .app-settings__field {

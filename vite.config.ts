@@ -48,6 +48,11 @@ export default defineConfig(({ mode }) => {
         [`^${escapedPrefix}(?:/|$)`]: {
           target: env.VITE_API_URL?.trim() || 'http://localhost:8080',
           changeOrigin: true,
+          rewrite(path) {
+            if (env.VITE_API_STRIP_PREFIX !== 'true') return path
+            const suffix = path.slice(apiPrefix.length)
+            return suffix.startsWith('/') ? suffix : `/${suffix}`
+          },
           configure(proxy) {
             proxy.on('proxyReq', (upstream, incoming) => {
               const host = incoming.headers.host

@@ -212,7 +212,16 @@
   flex-wrap: wrap;
 }
 
+.login__notice {
+  margin: 6px 0 0;
+  color: var(--np-text-regular);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .login__demo {
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;

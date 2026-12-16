@@ -147,10 +147,13 @@ export default function Login({
             {t('signIn')}
           </Button>
           {demoEnabled && (
-            <p className="login__demo" role="note">
-              <Tag color="blue">{t('demo')}</Tag>
-              <span>{t('demoCredentialsHint')}</span>
-            </p>
+            <div role="note">
+              <p className="login__demo">
+                <Tag color="blue">{t('demo')}</Tag>
+                <span>{t('demoCredentialsHint')}</span>
+              </p>
+              <p className="login__notice">{t('demoNotice')}</p>
+            </div>
           )}
         </Form>
       </div>
