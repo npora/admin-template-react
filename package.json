@@ -23,7 +23,7 @@
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
     "@npora/request": "^2.1.2",
-    "antd": "^6.7.2",
+    "antd": "^6.7.4",
     "dayjs": "^1.11.23",
     "i18next": "^27.2.7",
     "i18next-browser-languagedetector": "^8.3.1",
