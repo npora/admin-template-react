@@ -4,8 +4,7 @@ import { Alert, Drawer, Tag } from 'antd'
 import { useTranslation } from 'react-i18next'
 import ManagementPage from '../../../../components/ManagementPage'
 import type { ManagementConfig, ManagementRow, PageProps } from '../../../../components/ManagementPage'
-
-const colors: Record<string, string> = { primary: 'blue', success: 'success', warning: 'warning', danger: 'error', info: 'default' }
+import { dictColors, type DictTagType } from '../../../../api/modules/dict'
 
 export default function DictionaryItems({ dictionary, onClose, onChanged, ...props }: PageProps & {
   dictionary: ManagementRow
@@ -18,7 +17,7 @@ export default function DictionaryItems({ dictionary, onClose, onChanged, ...pro
   return <Drawer open title={`${t('dict:items')} · ${String(dictionary.name ?? '')}`} size={820} onClose={() => confirmDiscard(onClose)}>
     <Alert type="info" title={t('dict:itemsHint', { code: String(dictionary.code ?? '') })} />
     <ManagementPage {...props} config={config} onChanged={onChanged} renderCell={(name, row) => name === 'tagType'
-      ? <Tag color={colors[String(row.tagType)]}>{String(row.label ?? '')}</Tag>
+      ? <Tag color={dictColors[row.tagType as DictTagType]}>{String(row.label ?? '')}</Tag>
       : undefined} />
   </Drawer>
 }

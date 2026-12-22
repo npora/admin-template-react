@@ -1,3 +1,4 @@
+import { useDictCache } from '../../../hooks/useDict'
 import { Button } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -79,12 +80,13 @@ const config: ManagementConfig = {
 }
 
 export default function DictPage(props: PageProps) {
+  const cache = useDictCache()
   const { t } = useTranslation()
   const [selected, setSelected] = useState<{ row: ManagementRow; reload: () => void }>()
   return <>
-    <ManagementPage {...props} config={config} rowAction={can(props.user, 'system:dict-item:list')
+    <ManagementPage {...props} config={config} onChanged={cache.invalidate} rowAction={can(props.user, 'system:dict-item:list')
       ? (row, reload, _createChild, busy) => <Button type="link" disabled={busy} onClick={() => setSelected({ row, reload })}>{t('dict:items')}</Button>
       : undefined} />
-    {selected && <DictionaryItems {...props} key={selected.row.id} dictionary={selected.row} onClose={() => setSelected(undefined)} onChanged={selected.reload} />}
+    {selected && <DictionaryItems {...props} key={selected.row.id} dictionary={selected.row} onClose={() => setSelected(undefined)} onChanged={() => { cache.invalidate(); selected.reload() }} />}
   </>
 }

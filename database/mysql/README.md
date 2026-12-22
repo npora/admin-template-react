@@ -1,10 +1,16 @@
 # MySQL 权限模型初始化
 
-适用于 MySQL 8.0.16 及以上版本，使用 InnoDB 和 utf8mb4。React 与 Vue 1.1.0 共用这套脚本。已完成初始化的项目仅升级页面缓存、未保存编辑保护和 PWA 检查时，无需重新导入 SQL。
+适用于 MySQL 8.0.16 及以上版本，使用 InnoDB 和 utf8mb4。React 与 Vue 模板共用这套脚本。两个前端连接同一后端时，每个迁移只执行一次。已完成初始化的项目仅升级页面缓存、未保存编辑保护和 PWA 检查时，无需重新导入 SQL。
 
 所有绝对时间字段使用 `BIGINT` 保存 Unix 毫秒，与 `Date.now()` 单位一致；`created_at`、`updated_at` 的默认值为当前毫秒时间，`deleted_at` 和 `last_login_at` 未发生时为 `NULL`。`BIGINT` 不使用 `ON UPDATE CURRENT_TIMESTAMP`，后端每次写入显式维护 `updated_at`。
 
 已有旧版 `DATETIME` 库使用 [独立升级脚本](upgrades/01-millisecond-timestamps.sql)，不能重跑初始化文件。升级前暂停写入、备份，并把会话 `time_zone` 设置为历史 `DATETIME` 数据所使用的时区（历史 UTC 使用 `SET time_zone='+00:00'`，历史北京时间使用 `'+08:00'`）。脚本先校验旧类型，再暂存转换后的毫秒值、调整类型、回填并移除暂存列，保留 ID、关联与索引；MySQL DDL 隐式提交，失败时检查暂存列与已执行步骤，不能盲目重跑。新建库已经是毫秒结构，**不执行 `upgrades/`**。
+
+## 选择执行路径
+
+- 空库按下方步骤初始化，再根据启用的功能补充可选迁移。
+- 已有库先比对迁移记录和实际表结构，从[迁移文件](#迁移文件)中选取缺失的步骤。保留原有用户、角色和授权关系。
+- 从 Vue 切换到 React 时，若后端和数据结构未变，直接检查授权菜单与 [React 组件标识](../../src/router/system-pages.ts) 的对应关系。
 
 ## 新库初始化
 
@@ -57,9 +63,10 @@ sh database/mysql/init.sh --user root --password npora_admin
 CREATE DATABASE npora_admin
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_0900_ai_ci;
+USE npora_admin;
 ```
 
-按编号逐份执行，前一份成功后再执行下一份。每份仅执行一次，不加 `--force` 忽略错误；GUI 导入也应遇错停止。建表遇到同名表会报错，基础数据遇到重复主键或角色编码会报错，不会自动覆盖已有数据。种子数据在事务中导入，失败应回滚；MySQL DDL 隐式提交，结构和索引迁移不能依赖事务回滚，执行中断后应检查已完成步骤。已有业务库使用尚未应用的新增迁移，不能重新执行初始化文件。
+按上表中选定的文件顺序逐份执行，前一份成功后再执行下一份。每份仅执行一次，不加 `--force` 忽略错误；GUI 导入也应遇错停止。建表遇到同名表会报错，基础数据遇到重复主键或角色编码会报错，不会自动覆盖已有数据。种子数据在事务中导入，失败应回滚；MySQL DDL 隐式提交，结构和索引迁移不能依赖事务回滚，执行中断后应检查已完成步骤。已有业务库使用尚未应用的新增迁移，不能重新执行初始化文件。
 
 ## 八张业务表
 
@@ -98,7 +105,7 @@ CREATE DATABASE npora_admin
 
 ## 字典增量升级
 
-已有前两份初始化数据时，先按顺序执行 [03-dictionaries.sql](03-dictionaries.sql)、[04-query-indexes.sql](04-query-indexes.sql)，每份一次；不要重新导入旧的建表与种子文件。字典业务规则和前端使用方式见 [字典管理](https://github.com/npora/admin-template/blob/main/docs/dictionaries.md)。
+已有前两份初始化数据时，先按顺序执行 [03-dictionaries.sql](03-dictionaries.sql)、[04-query-indexes.sql](04-query-indexes.sql)，每份一次；不要重新导入旧的建表与种子文件。共享业务规则见 [字典接口契约](https://github.com/npora/admin-template/blob/main/docs/dictionaries.md#接口契约)。React 的[字典管理页](../../src/views/system/dict/index.tsx)维护类型和条目，业务表单的选项读取方式见[模板说明](../../README.md#与-vue-模板的对应关系)。
 
 字典菜单和按钮不使用固定主键，ID 由数据库自增生成，再按唯一的 `SystemDict` 路由名称关联按钮和管理员授权。已有自定义菜单或软删除记录不需要让出 ID。已经成功执行字典迁移的数据库保持现有记录，无需重新执行此文件。
 

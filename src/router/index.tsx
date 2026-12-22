@@ -1,3 +1,4 @@
+import { DictProvider } from '../app/DictProvider'
 import { useLocalProfile } from '../views/profile/useLocalProfile'
 import { appTitle } from '../config/app'
 import { clearScreenLock } from '../layout/screen-lock'
@@ -219,9 +220,8 @@ export default function AppRouter() {
   }
   return (
     <Suspense fallback={<main className="login" role="status">{t('loadingPage')}</main>}>
-      <>
+      <DictProvider key={account.id} token={token} session={session} onExpired={expire}>
         <Layout
-          key={account.id}
           home={home}
           current={current}
           visiblePages={visiblePages}
@@ -251,7 +251,7 @@ export default function AppRouter() {
           <p>{t('signOutConfirm')}</p>
           {logoutDirty && <p>{t('discardChangesConfirm')}</p>}
         </Modal>
-      </>
+      </DictProvider>
     </Suspense>
   )
 }
